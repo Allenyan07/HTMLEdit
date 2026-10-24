@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开业通告 &amp; 生效通告 - 原型导航</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233370ff'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E%E9%80%9A%3C/text%3E%3C/svg%3E">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  font-size: 13px; color: #333; background: #fff;
+}
+button { font-family: inherit; cursor: pointer; border: none; outline: none; }
+input, select, textarea { font-family: inherit; font-size: 13px; outline: none; }
+
+/* ===== 顶部导航 ===== */
+.topnav { height: 40px; background: #1f2329; display: flex; align-items: center; padding-left: 14px; color: #c9cdd4; white-space: nowrap; overflow-x: auto; }
+.topnav-logo { display: flex; align-items: center; color: #fff; font-size: 14px; font-weight: 600; margin-right: 18px; }
+.topnav-logo svg { width: 18px; height: 18px; margin-right: 6px; }
+.topnav-item { height: 40px; padding: 0 14px; display: inline-flex; align-items: center; font-size: 13px; cursor: pointer; color: #c9cdd4; }
+.topnav-item:hover { color: #fff; }
+.topnav-item.active { color: #fff; font-weight: 600; position: relative; }
+.topnav-item.active::after { content:''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; background: #fff; }
+.topnav-right { margin-left: auto; display: flex; align-items: center; padding-right: 14px; gap: 14px; font-size: 12px; }
+.topnav-right span { cursor: pointer; }
+.topnav-right span:hover { color: #fff; }
+
+/* ===== 布局 ===== */
+.layout { display: flex; min-height: calc(100vh - 40px); }
+.sidemenu { width: 160px; flex-shrink: 0; border-right: 1px solid #e5e6eb; background: #fff; padding: 12px 0; }
+body.no-side .sidemenu { display: none; }
+.side-group { display: none; }
+.side-group.active { display: block; }
+.side-title { padding: 6px 16px; font-size: 13px; font-weight: 500; display: flex; align-items: center; cursor: default; }
+.side-title .icon { margin-right: 7px; display: inline-flex; }
+.side-title .caret { margin-left: auto; color: #86909c; font-size: 10px; }
+.side-item { padding: 9px 16px 9px 36px; font-size: 13px; color: #4e5969; cursor: pointer; }
+.side-item:hover { color: #3370ff; }
+.side-item.active { color: #3370ff; font-weight: 500; }
+
+.main { flex: 1; min-width: 0; padding: 16px 20px; }
+.breadcrumb { font-size: 13px; color: #86909c; margin-bottom: 14px; }
+.breadcrumb .cur { color: #1f2329; font-weight: 500; }
+
+/* ===== 查询条件 ===== */
+.filter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+.filter-item { display: flex; align-items: center; }
+.filter-item label { color: #4e5969; font-size: 13px; white-space: nowrap; margin-right: 8px; }
+.filter-item input, .filter-item select { height: 30px; border: 1px solid #d9d9d9; border-radius: 2px; padding: 0 8px; background: #fff; }
+.filter-item input { width: 165px; }
+.filter-item select { width: 140px; }
+.filter-item input.w-sm { width: 120px; }
+.filter-item input:focus, .filter-item select:focus { border-color: #3370ff; }
+.filter-item input::placeholder { color: #bfbfbf; }
+.filter-item .date-sep { margin: 0 4px; color: #bfbfbf; }
+.filter-actions { display: flex; gap: 8px; }
+
+/* ===== 按钮 ===== */
+.btn { height: 30px; padding: 0 14px; border-radius: 2px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.btn-primary { background: #3370ff; color: #fff; }
+.btn-primary:hover { background: #2860e8; }
+.btn-success { background: #52c41a; color: #fff; }
+.btn-success:hover { background: #49aa19; }
+.btn-default { background: #fff; color: #333; border: 1px solid #d9d9d9; }
+.btn-default:hover { border-color: #3370ff; color: #3370ff; }
+.btn-link { background: transparent; color: #3370ff; padding: 0; height: auto; font-size: 13px; }
+.btn-link:hover { text-decoration: underline; }
+.btn-danger-link { background: transparent; color: #f5222d; padding: 0; height: auto; font-size: 13px; font-weight: 500; }
+
+/* ===== 表格 ===== */
+.table-wrap { margin-top: 14px; border: 1px solid #e5e6eb; border-radius: 2px; overflow: hidden; }
+.table-toolbar { padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0f0f0; }
+.table-toolbar .t { font-size: 14px; font-weight: 600; }
+.table-scroll { overflow-x: auto; }
+/* 上会项目：操作列在横向滚动时固定于右侧 */
+#view-meeting .table-scroll th:last-child,
+#view-meeting .table-scroll td:last-child { position: sticky; right: 0; }
+#view-meeting .table-scroll th:last-child { z-index: 3; background: #fafafa; box-shadow: -6px 0 6px -6px rgba(0,0,0,.3); }
+#view-meeting .table-scroll td:last-child { z-index: 2; background: #fff; box-shadow: -6px 0 6px -6px rgba(0,0,0,.3); }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { border-bottom: 1px solid #f0f0f0; border-right: 1px solid #f0f0f0; padding: 10px 8px; text-align: center; font-size: 13px; word-break: break-word; }
+th:last-child, td:last-child { border-right: none; }
+tr:last-child td { border-bottom: none; }
+th { background: #fafafa; color: #4e5969; font-weight: 500; }
+.new-col { color: #f5222d; font-weight: normal; font-size: 12px; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 2px; font-size: 12px; line-height: 18px; }
+.tag-gray { background: #fafafa; color: #8c8c8c; border: 1px solid #d9d9d9; }
+.tag-green { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+.tag-blue { background: #e6f4ff; color: #1677ff; border: 1px solid #91caff; }
+.tag-orange { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.tag-none { background: transparent; color: #bfbfbf; border: 1px dashed #d9d9d9; }
+.field-tag { display: inline-block; background: #f5f5f5; color: #595959; padding: 1px 7px; border-radius: 2px; font-size: 11px; margin: 1px 3px 1px 0; }
+
+.switch { position: relative; width: 36px; height: 20px; background: #d9d9d9; border-radius: 10px; cursor: pointer; transition: background .2s; display: inline-block; vertical-align: middle; }
+.switch::after { content:''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch.on { background: #52c41a; }
+.switch.on::after { left: 18px; }
+
+.pagination { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px 0 4px; color: #4e5969; }
+.page-btn { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid #d9d9d9; border-radius: 2px; background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #4e5969; }
+.page-btn.active { background: #3370ff; color: #fff; border-color: #3370ff; cursor: default; }
+.page-ellipsis { border: none; background: transparent; cursor: default; }
+
+.view { display: none; }
+.view.active { display: block; }
+/* ===== 原型导航首页 ===== */
+#homePage { display: none; min-height: 100vh; background: #f5f6f8; }
+body.is-home #homePage { display: block; }
+body.is-home .topnav, body.is-home .layout { display: none; }
+/* 左下角返回导航浮动按钮 */
+.back-home-fab { position: fixed; left: 14px; bottom: 14px; z-index: 900; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; background: #fff; color: #3370ff; border: 1px solid #d9d9d9; border-radius: 18px; font-size: 13px; box-shadow: 0 3px 12px rgba(0,0,0,.10); }
+.back-home-fab:hover { border-color: #3370ff; box-shadow: 0 4px 14px rgba(51,112,255,.18); }
+.back-home-fab svg { width: 16px; height: 16px; }
+body.is-home .back-home-fab { display: none; }
+.home-wrap { max-width: 1080px; margin: 0 auto; padding: 64px 32px 48px; }
+.home-brand { display: flex; align-items: center; margin-bottom: 6px; }
+.home-brand .hlogo { width: 38px; height: 38px; border-radius: 9px; background: #1f2329; display: flex; align-items: center; justify-content: center; margin-right: 12px; }
+.home-brand .hlogo svg { width: 21px; height: 21px; }
+.home-brand .hsys { font-size: 14px; color: #86909c; }
+.home-brand .hsys b { color: #1f2329; font-weight: 600; }
+#homePage h1 { font-size: 28px; font-weight: 700; margin: 22px 0 10px; letter-spacing: .5px; color: #1f2329; }
+.home-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
+.hcard { background: #fff; border: 1px solid #ebedf0; border-radius: 12px; padding: 26px 24px 22px; display: flex; flex-direction: column; min-height: 268px; position: relative; overflow: hidden; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.hcard::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); opacity: .9; }
+.hcard:hover { transform: translateY(-5px); box-shadow: 0 12px 28px rgba(31,35,41,.10); border-color: #dfe1e6; }
+.hcard-icon { width: 50px; height: 50px; border-radius: 11px; background: var(--icon-bg); display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+.hcard-icon svg { width: 26px; height: 26px; }
+.hcard-tag { font-size: 12px; color: var(--accent); font-weight: 600; margin-bottom: 5px; }
+.hcard-title { font-size: 18px; font-weight: 700; margin-bottom: 9px; }
+.hcard-desc { font-size: 13px; color: #646a73; line-height: 1.75; flex: 1; }
+.hcard-go { margin-top: 18px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.hcard-go svg { width: 15px; height: 15px; transition: transform .18s ease; }
+.hcard:hover .hcard-go svg { transform: translateX(4px); }
+.home-footer { margin-top: 48px; font-size: 12px; color: #a8aeb6; text-align: center; line-height: 1.8; }
+@media (max-width: 900px) {
+  .home-cards { grid-template-columns: 1fr; }
+  .home-wrap { padding: 40px 20px; }
+  #homePage h1 { font-size: 23px; }
+}
+
+
+/* ===== 表单卡片 ===== */
+.form-card { margin-top: 14px; border: 1px solid #e5e6eb; border-radius: 4px; padding: 20px 24px; }
+.form-item { margin-bottom: 16px; }
+.form-item-label { font-size: 13px; color: #4e5969; margin-bottom: 7px; }
+.form-item-label .required { color: #f5222d; margin-right: 4px; }
+.form-item-label .hint { color: #bfbfbf; font-size: 12px; margin-left: 8px; font-weight: normal; }
+.form-item input[type=text], .form-item input[type=date], .form-item input[type=datetime-local], .form-item input[type=time], .form-item select {
+  width: 100%; height: 32px; border: 1px solid #d9d9d9; border-radius: 2px; padding: 0 10px;
+}
+.form-item input[disabled] { background: #f5f5f5; color: #8c8c8c; }
+.form-item input:focus, .form-item select:focus { border-color: #3370ff; }
+.form-item textarea { width: 100%; border: 1px solid #d9d9d9; border-radius: 2px; padding: 8px 10px; resize: vertical; min-height: 72px; }
+.form-row { display: flex; gap: 20px; }
+.form-row .form-item { flex: 1; }
+.radio-group { display: flex; gap: 18px; align-items: center; height: 32px; }
+.radio-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.upload-box { border: 1px dashed #d9d9d9; border-radius: 4px; padding: 28px; text-align: center; color: #8c8c8c; cursor: pointer; background: #fafafa; }
+.upload-box:hover { border-color: #3370ff; color: #3370ff; }
+.upload-box .u-icon { font-size: 26px; margin-bottom: 6px; }
+.field-chip { display: inline-flex; align-items: center; background: #e6f4ff; color: #1677ff; padding: 3px 10px; border-radius: 2px; font-size: 12px; margin: 0 6px 6px 0; }
+.field-chip .rm { margin-left: 6px; cursor: pointer; color: #8c8c8c; }
+.field-chip .rm:hover { color: #f5222d; }
+.preview-thumb { background: #fafafa; border-radius: 4px; padding: 18px; display: flex; justify-content: center; }
+.alert-red { background: #fff2f0; border: 1px solid #ffccc7; color: #ff4d4f; border-radius: 2px; padding: 8px 12px; font-size: 13px; margin-bottom: 16px; }
+.upload-inline { display: flex; align-items: center; gap: 12px; }
+
+/* ===== 海报 ===== */
+.poster { width: 340px; background: #fff; border-radius: 2px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.12); font-size: 12px; }
+.poster .p-header { background: linear-gradient(135deg,#2c3e50,#4a6278); color:#fff; padding: 20px 16px; text-align:center; }
+.poster .p-brand { font-size: 11px; letter-spacing: 2px; opacity: .8; }
+.poster .p-title { font-size: 15px; font-weight: 700; margin-top: 6px; line-height: 1.4; }
+.poster .p-body { padding: 14px 16px; line-height: 1.9; }
+.poster .p-row { display: flex; }
+.poster .p-label { width: 80px; color: #8c8c8c; flex-shrink: 0; }
+.poster .p-value { flex: 1; font-weight: 500; }
+.poster .p-hl { text-align: center; color: #fa8c16; font-weight: 600; margin-top: 8px; }
+.poster .p-footer { padding: 10px 16px; background: #fafafa; color: #8c8c8c; font-size: 11px; text-align: center; line-height: 1.7; }
+/* 生效通告海报（棕色纸张） */
+.poster-effect { width: 360px; background: #f5ede0; border-radius: 2px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.15); font-size: 13px; color: #5c4326; }
+.poster-effect .pe-top { padding: 18px; display: flex; align-items: center; justify-content: space-between; }
+.poster-effect .pe-logo { font-weight: 700; color: #3d2b17; }
+.poster-effect .pe-stamp {
+  border: 2px solid #c0392b; color: #c0392b; border-radius: 4px; padding: 4px 10px;
+  font-size: 13px; font-weight: 700; transform: rotate(-8deg);
+}
+.poster-effect .pe-body { padding: 30px 24px; text-align: center; line-height: 2; min-height: 200px; display:flex; flex-direction:column; justify-content:center; }
+.poster-effect .pe-name { font-size: 17px; font-weight: 700; color: #3d2b17; }
+.poster-effect .pe-date { font-size: 16px; font-weight: 700; margin: 6px 0; }
+.poster-effect .pe-thanks { font-size: 13px; margin-top: 8px; }
+.poster-effect .pe-footer { padding: 12px 20px; text-align: center; font-size: 11px; color: #8a6f50; line-height: 1.7; border-top: 1px solid #e0d3bd; }
+
+/* ===== 弹窗 ===== */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; display: none; align-items: flex-start; justify-content: center; padding-top: 50px; }
+.modal-mask.show { display: flex; }
+.modal { background: #fff; border-radius: 4px; width: 660px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
+.modal-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; }
+.modal-header h3 { font-size: 15px; }
+.modal-close { width: 26px; height: 26px; border-radius: 2px; display: inline-flex; align-items: center; justify-content: center; color: #8c8c8c; font-size: 18px; background: transparent; }
+.modal-close:hover { background: #f5f5f5; color: #333; }
+.modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+.modal-footer { padding: 12px 20px; border-top: 1px #f0f0f0 solid; display: flex; justify-content: flex-end; gap: 8px; }
+.field-box { background: #fafafa; border: 1px solid #f0f0f0; border-radius: 2px; padding: 14px 16px 2px; }
+.field-box .box-title { font-weight: 600; margin-bottom: 2px; }
+
+.preview-mask { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 1100; display: none; align-items: center; justify-content: center; padding: 40px; }
+.preview-mask.show { display: flex; }
+.preview-body { background: #fff; border-radius: 4px; max-width: 92vw; max-height: 92vh; overflow: hidden; display: flex; flex-direction: column; }
+.preview-header { padding: 12px 18px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; min-width: 300px; }
+.preview-img-wrap { padding: 18px; background: #f5f5f5; display: flex; justify-content: center; overflow-y: auto; }
+.preview-content { display: none; }
+.preview-content.active { display: block; }
+
+.toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #1f2329; color: #fff; padding: 9px 18px; border-radius: 4px; font-size: 13px; z-index: 2000; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+
+/* ===== 通告图片字段 ===== */
+.notice-img-field { border: 1px solid #d9d9d9; border-radius: 6px; padding: 12px 14px; background: #fafbfc; }
+.notice-img-preview { position: relative; display: inline-block; margin-bottom: 10px; }
+.notice-img-thumb { width: 288px; height: auto; border: 1px solid #e5e6eb; border-radius: 6px; display: block; cursor: pointer; background: #fff; }
+.notice-img-del { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; border: none; background: #f5222d; color: #fff; cursor: pointer; font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.notice-img-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.notice-img-status { font-size: 12px; color: #00b42a; }
+.notice-img-actions .btn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+
+@media (max-width: 768px) {
+  .sidemenu { display: none; }
+  .main { padding: 12px; }
+  .form-row { flex-direction: column; gap: 0; }
+  .modal { width: 94vw; }
+}
+</style>
+</head>
+<body>
+
+<div id="homePage">
+  <div class="home-wrap">
+    <div class="home-brand">
+      <span class="hlogo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+      </span>
+      <span class="hsys"><b>酒店生命周期管理</b> ｜ 酒店主数据 · 流程治理</span>
+    </div>
+    <h1>开业通告 &amp; 生效通告 原型导航</h1>
+    <div class="home-cards">
+      <div class="hcard" style="--accent:#3370ff;--icon-bg:#e8f0ff;" onclick="gotoModule('meeting')">
+        <span class="hcard-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#3370ff" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg></span>
+        <div class="hcard-tag">开发部 · 生效通告</div>
+        <div class="hcard-title">上会项目</div>
+        <p class="hcard-desc">项目生效节点，录入生效定名后预览并发布生效通告，系统回写生效日期至 HLM 与酒店主数据。</p>
+        <span class="hcard-go">进入上会项目 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+      </div>
+      <div class="hcard" style="--accent:#7a3ff0;--icon-bg:#f0e9fe;" onclick="gotoModule('templates')">
+        <span class="hcard-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#7a3ff0" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M9 13h6M9 17h6"></path></svg></span>
+        <div class="hcard-tag">档案管理 · 基础配置</div>
+        <div class="hcard-title">通告模板配置</div>
+        <p class="hcard-desc">维护开业 / 生效通告模板与可替换字段，按品牌自动匹配；支持新增、编辑、启停与删除。</p>
+        <span class="hcard-go">进入模板配置 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+      </div>
+      <div class="hcard" style="--accent:#f5222d;--icon-bg:#ffecec;" onclick="gotoModule('approval')">
+        <span class="hcard-icon"><svg viewBox="0 0 24 24" fill="none" stroke="#f5222d" stroke-width="2"><path d="M3 21h18"></path><path d="M5 21V7l7-4 7 4v14"></path><path d="M9 21v-6h6v6"></path></svg></span>
+        <div class="hcard-tag">开业审批 · 开业通告</div>
+        <div class="hcard-title">开业审批</div>
+        <p class="hcard-desc">开业审批通过节点，预览并发布开业通告（支持定时），系统回写实际开业日期至 HLM 与酒店主数据。</p>
+        <span class="hcard-go">进入开业审批 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>
+      </div>
+    </div>
+    <p class="home-footer">本原型为高保真演示稿，数据为示例数据 ｜ 酒店主数据项目 · 流程治理<br>点击任一卡片直达对应模块页面</p>
+  </div>
+</div>
+
+<!-- ===== 顶部导航 ===== -->
+<div class="topnav">
+  <div class="topnav-logo" style="cursor:pointer;" title="返回原型导航" onclick="goHome()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+    酒店生命周期管理
+  </div>
+  <span class="topnav-item" data-nav="home">首页</span>
+  <span class="topnav-item" data-nav="site">选址管理</span>
+  <span class="topnav-item active" data-nav="dev">开发部</span>
+  <span class="topnav-item" data-nav="contract">合同中心</span>
+  <span class="topnav-item" data-nav="build">营建部</span>
+  <span class="topnav-item" data-nav="myapproval">我的审批</span>
+  <span class="topnav-item" data-nav="archive">档案管理</span>
+  <span class="topnav-item" data-nav="open">开业审批</span>
+  <span class="topnav-item" data-nav="online">上线审批</span>
+  <span class="topnav-item" data-nav="opennew">开业审批-new</span>
+  <span class="topnav-item" data-nav="reform">改造管理</span>
+  <span class="topnav-item" data-nav="hotel">酒店管理</span>
+  <span class="topnav-item" data-nav="owner">业主服务</span>
+  <span class="topnav-item" data-nav="crm">合伙人CRM</span>
+  <span class="topnav-item" data-nav="drawing">图纸上传</span>
+  <div class="topnav-right">
+    <span>查看下载历史</span><span>跃影(王志刚)</span><span>退出</span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- ===== 左侧菜单 ===== -->
+  <aside class="sidemenu">
+    <!-- 项目管理组 -->
+    <div class="side-group active" id="group-dev">
+      <div class="side-title">
+        <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="#86909c"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></span>
+        项目管理<span class="caret">⌃</span>
+      </div>
+      <div class="side-item" data-side="survey">勘测项目</div>
+      <div class="side-item active" data-side="meeting">上会项目</div>
+      <div class="side-item" data-side="decision">决策清单</div>
+    </div>
+
+    <!-- 档案管理组 -->
+    <div class="side-group" id="group-archive">
+      <div class="side-title">
+        <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="#86909c"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></span>
+        档案管理<span class="caret">⌃</span>
+      </div>
+      <div class="side-item" data-side="hotellist">酒店列表</div>
+      <div class="side-item" data-side="image">图片管理</div>
+      <div class="side-item" data-side="templates">通告模板配置</div>
+    </div>
+
+    <!-- 开业审批组 -->
+    <div class="side-group" id="group-open">
+      <div class="side-title">
+        <span class="icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#86909c" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+        开业审批<span class="caret">⌃</span>
+      </div>
+      <div class="side-item" data-side="accept">竣工验收</div>
+      <div class="side-item" data-side="ops">运营验收</div>
+      <div class="side-item" data-side="qual">开业资质</div>
+      <div class="side-item" data-side="approval">开业审批</div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- ========== 视图：上会项目列表 ========== -->
+    <div class="view active" id="view-meeting">
+      <div class="breadcrumb">开发部 &gt; 项目管理 &gt; <span class="cur">上会项目</span></div>
+
+      <div class="filter-line">
+        <div class="filter-item"><input type="text" placeholder="开发经理"></div>
+        <div class="filter-item"><input type="text" style="width:200px;" placeholder="项目关键词 / 项目编号 / 酒店ID"></div>
+        <div class="filter-item"><label>项目状态</label><select><option>全部</option><option>合同通过</option><option>已生效</option></select></div>
+        <div class="filter-item"><label>决策状态</label><select><option>全部</option><option>通过</option></select></div>
+        <div class="filter-item"><label>合同状态</label><select><option>通过</option><option>全部</option></select></div>
+        <div class="filter-item"><label>合同生效类型</label><select><option>全部</option></select></div>
+        <div class="filter-item"><label>通告发布状态</label><select><option>全部</option><option>未创建</option><option>未发布</option><option>已发布</option></select></div>
+      </div>
+      <div class="filter-line">
+        <div class="filter-item">
+          <label>上会日期</label>
+          <input type="date" class="w-sm"><span class="date-sep">-</span><input type="date" class="w-sm">
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" onclick="toast('查询')">查询</button>
+          <button class="btn btn-default" onclick="toast('重置')">重置</button>
+          <button class="btn btn-default" onclick="toast('去掉排序')">去掉排序</button>
+          <button class="btn btn-success" onclick="toast('立项申请')">立项申请</button>
+          <button class="btn btn-primary" onclick="toast('导出')">导出 ⌄</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-scroll">
+        <table style="min-width:1880px;">
+          <colgroup>
+            <col style="width:4%"><col style="width:6%"><col style="width:13%"><col style="width:8%">
+            <col style="width:11%"><col style="width:7%"><col style="width:9%"><col style="width:8%">
+            <col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:7%">
+            <col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%">
+            <col style="width:8%"><col style="width:8%"><col style="width:10%"><col style="width:11%">
+          </colgroup>
+          <thead><tr>
+            <th></th><th>酒店ID</th><th>项目名称</th><th>品牌</th><th>项目编号</th>
+            <th>所属部门</th><th>申请日期</th><th>综合RevPAR</th><th>投资回收期</th>
+            <th>内部收益率</th><th>客房数</th><th>调节RP</th><th>上会次数</th>
+            <th>决策状态</th><th>决策纪要</th><th>合同状态</th><th>生效日期</th>
+            <th>项目状态</th>
+            <th>通告发布状态和时间 <span class="new-col">(新)</span></th>
+            <th>操作</th>
+          </tr></thead>
+          <tbody id="meetingTbody"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 视图：通告模板配置列表 ========== -->
+    <div class="view" id="view-templates">
+      <div class="breadcrumb">档案管理 &gt; <span class="cur">通告模板配置</span></div>
+      <div class="filter-line">
+        <div class="filter-item"><label>模板名称:</label><input type="text" placeholder="模板名称"></div>
+        <div class="filter-item"><label>模板类型:</label><select><option>全部</option><option>开业通告</option><option>生效通告</option></select></div>
+        <div class="filter-item"><label>适用品牌:</label><select><option>全部</option><option>云栖酒店</option><option>云栖S酒店</option><option>轻岚酒店</option><option>见山</option><option>和庭</option></select></div>
+        <div class="filter-item"><label>状态:</label><select><option>全部</option><option>启用</option><option>禁用</option></select></div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" onclick="toast('查询')">查询</button>
+          <button class="btn btn-default" onclick="toast('重置')">重置</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-toolbar"><span class="t">通告模板列表</span><button class="btn btn-primary" onclick="openTplEdit('新增通告模板')">+ 新增模板</button></div>
+        <div class="table-scroll">
+        <table>
+          <colgroup>
+            <col style="width:20%"><col style="width:10%"><col style="width:10%">
+            <col style="width:28%"><col style="width:8%"><col style="width:13%">
+            <col style="width:11%">
+          </colgroup>
+          <thead><tr>
+            <th>模板名称</th><th>模板类型</th><th>适用品牌</th><th>可替换字段</th>
+            <th>状态</th><th>更新人/时间</th><th>操作</th>
+          </tr></thead>
+          <tbody id="tplTbody"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 视图：模板新增/编辑 ========== -->
+    <div class="view" id="view-templateEdit">
+      <div class="breadcrumb">档案管理 &gt; 通告模板配置 &gt; <span class="cur" id="tplEditBc">新增模板</span></div>
+      <div class="form-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+          <h3 style="font-size:15px;font-weight:600;" id="tplEditTitle">新增通告模板</h3>
+          <button class="btn btn-default" onclick="navTo('templates')">返回列表</button>
+        </div>
+        <div class="form-row">
+          <div class="form-item"><div class="form-item-label"><span class="required">*</span>模板名称</div><input type="text" id="tplName" placeholder="如：云栖酒店-开业通告-V3.6"></div>
+          <div class="form-item"><div class="form-item-label"><span class="required">*</span>模板类型</div><select id="tplType"><option>请选择</option><option>开业通告</option><option>生效通告</option></select></div>
+        </div>
+        <div class="form-row">
+          <div class="form-item"><div class="form-item-label"><span class="required">*</span>适用品牌</div><select id="tplBrand"><option>请选择</option><option>云栖酒店</option><option>云栖S酒店</option><option>轻岚酒店</option><option>见山</option><option>和庭</option></select></div>
+          <div class="form-item"><div class="form-item-label"><span class="required">*</span>默认收件人组</div><input type="text" id="tplMail" value="alluser@yaduo.com" placeholder="多个邮箱用分号（;）隔开"></div>
+        </div>
+        <div class="form-item">
+          <div class="form-item-label"><span class="required">*</span>模板文件 <span class="hint">支持 pptx/png/jpg，≤50MB（格式待定）</span></div>
+          <div class="upload-box" onclick="toast('打开文件选择器')"><div class="u-icon">+</div><div>点击上传或拖拽文件至此</div></div>
+        </div>
+        <div class="form-item">
+          <div class="form-item-label">可替换字段 <span class="hint">模板中以 {{字段名}} 标记</span></div>
+          <div id="tplFields" style="border:1px solid #f0f0f0;border-radius:2px;padding:10px 12px;background:#fafafa;">
+            <span class="field-chip">酒店ID<span class="rm" onclick="this.parentElement.remove()">×</span></span>
+            <span class="field-chip">酒店名称<span class="rm" onclick="this.parentElement.remove()">×</span></span>
+            <span class="field-chip">酒店性质<span class="rm" onclick="this.parentElement.remove()">×</span></span>
+            <span class="field-chip">酒店地址<span class="rm" onclick="this.parentElement.remove()">×</span></span>
+            <span class="field-chip">开发大区<span class="rm" onclick="this.parentElement.remove()">×</span></span>
+            <span class="field-chip">经营大区<span class="rm" onclick="this.parentElement.remove()">×</span></span>
+            <button class="btn-link" onclick="toast('从字段库选择（演示）')">+ 添加字段</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:24px;padding-top:16px;border-top:1px solid #f0f0f0;">
+          <span class="hint" style="margin-right:10px;">“保存并启用”后，同类型+品牌的原启用模板将自动停用</span>
+          <button class="btn btn-default" onclick="navTo('templates')">取消</button>
+          <button class="btn btn-default" onclick="toast('已保存草稿（默认禁用）')">保存草稿</button>
+          <button class="btn btn-primary" onclick="toast('已保存并启用（演示）')">保存并启用</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 视图：开业审批列表 ========== -->
+    <div class="view" id="view-approval">
+      <div class="breadcrumb">开业审批 &gt; <span class="cur">开业审批</span></div>
+      <div class="filter-line">
+        <div class="filter-item"><label>酒店ID</label><input type="text" placeholder="输入酒店ID"></div>
+        <div class="filter-item"><label>项目名称</label><input type="text" placeholder="输入项目名称"></div>
+        <div class="filter-item"><label>品牌</label><select><option>全部</option><option>云栖酒店</option><option>云栖S酒店</option><option>轻岚酒店</option></select></div>
+        <div class="filter-item"><label>省份</label><select><option>全部</option><option>福建省</option><option>北京市</option><option>山东省</option><option>江苏省</option><option>浙江省</option></select></div>
+        <div class="filter-item"><label>城市</label><input type="text" class="w-sm" placeholder="请输入关键词"></div>
+      </div>
+      <div class="filter-line">
+        <div class="filter-item"><label>负责人</label><input type="text" placeholder="请输入花名"></div>
+        <div class="filter-item"><label>审批进度</label><select><option>开业审批(通过)</option><option>全部</option></select></div>
+        <div class="filter-item"><label>通告发布状态</label><select><option>全部</option><option>未创建</option><option>未发布</option><option>已发布</option></select></div>
+        <div class="filter-item"><label>开业日期</label><input type="date" class="w-sm"><span class="date-sep">~</span><input type="date" class="w-sm"></div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" onclick="toast('查询')">查询</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-scroll">
+        <table>
+          <colgroup>
+            <col style="width:7%"><col style="width:14%"><col style="width:8%">
+            <col style="width:12%"><col style="width:12%"><col style="width:8%">
+            <col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%">
+          </colgroup>
+          <thead><tr>
+            <th>酒店ID</th><th>项目名称</th><th>品牌</th>
+            <th>竣工验收</th><th>运营验收</th><th>开业资质</th>
+            <th>通告发布状态 <span class="new-col">(新)</span></th>
+            <th>开业日期 <span class="new-col">(新)</span></th>
+            <th>通告发布时间 <span class="new-col">(新)</span></th><th>操作</th>
+          </tr></thead>
+          <tbody id="approvalTbody"></tbody>
+        </table>
+        </div>
+      </div>
+      <div class="pagination">
+        <span>共 419 条</span>
+        <span class="page-btn" onclick="toast('上一页')">‹</span>
+        <span class="page-btn active">1</span>
+        <span class="page-btn" onclick="toast('第2页')">2</span>
+        <span class="page-btn page-ellipsis">…</span>
+        <span class="page-btn" onclick="toast('第42页')">42</span>
+        <span class="page-btn" onclick="toast('下一页')">›</span>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ===== 弹窗：生效定名（现有 + 预览按钮） ===== -->
+<button class="back-home-fab" onclick="goHome()" title="返回原型导航">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#3370ff" stroke-width="2"><path d="M3 11l9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg>
+  返回导航
+</button>
+<div class="modal-mask" id="modalEffect">
+  <div class="modal">
+    <div class="modal-header"><h3>生效定名</h3><span class="modal-close" onclick="closeModal('modalEffect')">×</span></div>
+    <div class="modal-body">
+      <div class="form-item">
+        <div class="form-item-label"><span class="required">*</span>生效定名</div>
+        <input type="text" placeholder="请输入">
+      </div>
+      <div class="form-item">
+        <div class="form-item-label"><span class="required">*</span>生效日期</div>
+        <input type="date">
+      </div>
+      <div class="form-item">
+        <div class="form-item-label"><span class="required">*</span>生效开发</div>
+        <select><option>古轩</option><option>米椒</option></select>
+      </div>
+      <div class="form-item">
+        <div class="form-item-label"><span class="required">*</span>项目大区负责人</div>
+        <select><option>请选择</option></select>
+      </div>
+      <div class="form-item">
+        <div class="form-item-label">是否发布生效通告</div>
+        <span class="switch" id="effNoticeSwitch" onclick="toggleEffectNotice()"></span>
+        <span id="effNoticeState" style="margin-left:8px;color:#8c8c8c;">否</span>
+      </div>
+      <div id="effectNoticeBox" style="display:none;">
+        <div class="field-box">
+          <div class="form-item"><div class="form-item-label">对应模板 <span class="hint">按酒店品牌（当前酒店版本）自动匹配</span></div><input type="text" value="云栖酒店-签约生效（按品牌自动匹配）" disabled=""></div>
+          <div class="form-item">
+            <div class="form-item-label"><span class="required">*</span>通告发布时间</div>
+            <div class="radio-group">
+              <label class="radio-item"><input type="radio" name="ept" checked="" onchange="toggleEffectSch()"> 立即发布</label>
+              <label class="radio-item"><input type="radio" name="ept" onchange="toggleEffectSch()"> 定时发布</label>
+            </div>
+          </div>
+          <div class="form-item" id="effSchWrap" style="display:none;">
+            <div class="form-item-label"><span class="required">*</span>定时发布时间</div>
+            <input type="time" value="10:18">
+            <div style="font-size:12px;color:#fa8c16;margin-top:4px;">通告发布时间为“生效日期+定时发布时间”，必须晚于当前时分，系统准点触发</div>
+          </div>
+          <div class="form-item">
+            <div class="form-item-label">指定【生效通告】收件人 <span class="hint">在固定收件人之外可选其他收件人；多个邮箱请用分号（;）隔开，固定收件邮箱无需填写</span></div>
+            <input type="text" placeholder="请输入收件人邮箱">
+          </div>
+          <div class="form-item" style="margin-bottom:0;">
+            <div class="form-item-label">通告图片 <span class="hint">可由系统按模板与填充字段自动生成并上传，也可自行上传；支持 .png .jpg</span></div>
+            <div class="notice-img-field">
+              <div class="notice-img-preview" id="effNoticeImg" style="display:none;"></div>
+              <div class="notice-img-actions">
+                <button class="btn btn-primary" onclick="genNoticeImg('effect')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>自动生成并上传</button>
+                <button class="btn btn-default" onclick="uploadNoticeImg('effect')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>本地上传</button>
+                <span class="notice-img-status" id="effNoticeImgStatus"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="alert-red">有应收费用未完全关联缴费完成，请输入原因及提交凭证</div>
+      <div class="form-item">
+        <div class="form-item-label"><span class="required">*</span>仍要生效的原因</div>
+        <textarea placeholder="请输入"></textarea>
+      </div>
+      <div class="form-item">
+        <div class="form-item-label"><span class="required">*</span>原因附件</div>
+        <div class="upload-inline">
+          <button class="btn btn-primary" onclick="toast('上传文件')">上传文件</button>
+          <span style="color:#8c8c8c;font-size:13px;">支持 .png .jpg .gif .pdf</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="closeModal('modalEffect')">取消</button>
+      <button class="btn btn-default" onclick="toast('展示图片浮层')">预览通告</button>
+      <button class="btn btn-primary" onclick="confirmEffect()">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 弹窗：发布开业通告 ===== -->
+<div class="modal-mask" id="modalOpen">
+  <div class="modal">
+    <div class="modal-header"><h3>发布开业通告</h3><span class="modal-close" onclick="closeModal('modalOpen')">×</span></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-item"><div class="form-item-label">开业日期</div><input type="text" value="2026-09-23"></div>
+        <div class="form-item">
+          <div class="form-item-label"><span class="required">*</span>发布时间</div>
+          <div class="radio-group">
+            <label class="radio-item"><input type="radio" name="pt" checked="" onchange="toggleSch()"> 立即发布</label>
+            <label class="radio-item"><input type="radio" name="pt" onchange="toggleSch()"> 定时发布</label>
+          </div>
+        </div>
+      </div>
+      <div class="form-item" id="schWrap" style="display:none;">
+        <div class="form-item-label"><span class="required">*</span>定时发布时间</div>
+        <input type="time" value="10:18">
+        <div style="font-size:12px;color:#fa8c16;margin-top:4px;">通告发布时间为“开业日期+定时发布时间”，必须晚于当前时分，系统准点触发</div>
+      </div>
+      <div class="form-item"><div class="form-item-label">对应模板</div><input type="text" value="云栖酒店-开业通告-V3.6（按品牌自动匹配）" disabled=""></div>
+      <div class="field-box">
+        <div class="box-title">通告中填充字段</div>
+        <div class="form-row">
+          <div class="form-item"><div class="form-item-label">酒店 ID</div><input type="text" value="1100080" disabled=""></div>
+          <div class="form-item"><div class="form-item-label"><span class="required">*</span>酒店名称</div><input type="text" value="北京朝阳望京云栖X"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-item"><div class="form-item-label">酒店性质</div><input type="text" value="特许" disabled=""></div>
+          <div class="form-item"><div class="form-item-label"><span class="required">*</span>酒店地址</div><input type="text" placeholder="请输入酒店地址"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-item"><div class="form-item-label">开发大区</div><input type="text" value="华北大区" disabled=""></div>
+          <div class="form-item"><div class="form-item-label">经营大区</div><input type="text" value="北京大区" disabled=""></div>
+        </div>
+      </div>
+      <div class="form-item">
+        <div class="form-item-label">通告图片 <span class="hint">可由系统按模板与填充字段自动生成并上传，也可自行上传；支持 .png .jpg</span></div>
+        <div class="notice-img-field">
+          <div class="notice-img-preview" id="openNoticeImg" style="display:none;"></div>
+          <div class="notice-img-actions">
+            <button class="btn btn-primary" onclick="genNoticeImg('open')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>自动生成并上传</button>
+            <button class="btn btn-default" onclick="uploadNoticeImg('open')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg>本地上传</button>
+            <span class="notice-img-status" id="openNoticeImgStatus"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="closeModal('modalOpen')">取消</button>
+      <button class="btn btn-default" onclick="toast('展示图片浮层')">预览通告</button>
+      <button class="btn btn-primary" onclick="confirmPub()">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 弹窗：撤销开业通告（二次确认） ===== -->
+<div class="modal-mask" id="modalRevokeOpen">
+  <div class="modal" style="width:540px;">
+    <div class="modal-header"><h3>撤销开业通告</h3><span class="modal-close" onclick="closeModal('modalRevokeOpen')">×</span></div>
+    <div class="modal-body">
+      <div class="alert-red" style="background:#fffbe6;border-color:#ffe58f;color:#ad6800;">是否确认撤销？撤销后本次通告将不再发送。</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="closeModal('modalRevokeOpen')">取消</button>
+      <button class="btn btn-primary" onclick="confirmRevoke('open')">确认撤销</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 弹窗：撤销生效通告（二次确认） ===== -->
+<div class="modal-mask" id="modalRevokeEffect">
+  <div class="modal" style="width:540px;">
+    <div class="modal-header"><h3>撤销生效</h3><span class="modal-close" onclick="closeModal('modalRevokeEffect')">×</span></div>
+    <div class="modal-body">
+      <div class="alert-red" style="background:#fffbe6;border-color:#ffe58f;color:#ad6800;">是否确认撤销？</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" onclick="closeModal('modalRevokeEffect')">取消</button>
+      <button class="btn btn-primary" onclick="confirmRevoke('effect')">确认撤销</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 预览浮层（含开业/生效两种） ===== -->
+<div class="preview-mask" id="previewMask">
+  <div class="preview-body">
+    <div class="preview-header">
+      <h4 id="previewTitle">通告预览</h4>
+      <span class="modal-close" onclick="closePreview()">×</span>
+    </div>
+    <div class="preview-img-wrap">
+      <!-- 开业通告 -->
+      <div class="preview-content" id="pc-open">
+        <div class="poster" style="width:380px;">
+          <div class="p-header">
+            <div class="p-brand">ATOUR HOTEL ｜ 开业通告</div>
+            <div class="p-title">北京朝阳望京云栖X酒店</div>
+          </div>
+          <div class="p-body">
+            <div class="p-row"><div class="p-label">酒店 ID</div><div class="p-value">1100080</div></div>
+            <div class="p-row"><div class="p-label">酒店名称</div><div class="p-value">北京朝阳望京云栖X</div></div>
+            <div class="p-row"><div class="p-label">酒店性质</div><div class="p-value">特许</div></div>
+            <div class="p-row"><div class="p-label">酒店地址</div><div class="p-value">北京市东城区望京西街</div></div>
+            <div class="p-row"><div class="p-label">开发大区</div><div class="p-value">华北大区</div></div>
+            <div class="p-row"><div class="p-label">经营大区</div><div class="p-value">华北经营区</div></div>
+            <div class="p-hl">—— 2026年9月23日 正式开业 ——</div>
+          </div>
+          <div class="p-footer">HBG支持-开店业务支持 ｜ 021-64059928-1 ｜ qytg@yaduo.com<br>上海市闵行区吴中路618号吴中大厦1楼</div>
+        </div>
+      </div>
+      <!-- 生效通告 -->
+      <div class="preview-content" id="pc-effect">
+        <div class="poster-effect">
+          <div class="pe-top">
+            <span class="pe-logo">ATOUR</span>
+            <span class="pe-stamp">签约生效</span>
+          </div>
+          <div class="pe-body">
+            <div class="pe-name">广东省广州项目（云栖酒店）</div>
+            <div class="pe-date">2026年9月20日 正式生效！</div>
+            <div class="pe-thanks">对开发伙伴 <b>古轩</b> 为此付出的努力表示感谢！</div>
+          </div>
+          <div class="pe-footer">
+            HBG支持-开店业务支持 ｜ 021-64059928-1 ｜ qytg@yaduo.com<br>
+            上海市闵行区吴中路618号吴中大厦1楼
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== 通告发布状态标签：已发布 / 未发布（已创建定时，尚未到点）/ 未创建（无发布时间） =====
+function noticeTag(status, time){
+  if(status === 'published') return '<span class="tag tag-green">已发布</span>';
+  if(time) return '<span class="tag tag-gray">未发布</span>';
+  return '<span class="tag tag-none">未创建</span>';
+}
+// ===== 上会项目数据 =====
+const meetingData = [
+  { id:'31001920', name:'卡普测试电子签-YDJD-21 0429-612', brand:'云栖X酒店', no:'HN2004053105', dept:'开发部', apply:'2024-05-31', revpar:'176/528', payback:'2.85年', irr:'33.73', rooms:'200', rp:'0/0', times:'0', decision:'通过', contract:'通过', effDate:'', status:'合同通过', canEffect:true, noticeStatus:'unpublished', noticeTime:'', actualPublishTime:'' },
+  { id:'31001919', name:'卡普测试电子签-QJJD35-19 0907-601', brand:'云栖酒店3.5', no:'HN2004053104', dept:'开发部', apply:'2024-05-31', revpar:'176/528', payback:'2.75年', irr:'39.75', rooms:'200', rp:'0/0', times:'0', decision:'通过', contract:'通过', effDate:'', status:'合同通过', canEffect:true, noticeStatus:'unpublished', noticeTime:'', actualPublishTime:'' },
+  { id:'31001908', name:'卡普测试电子签-个人-YDSJ D-950319-447', brand:'云栖X酒店', no:'HN2004053012', dept:'开发部', apply:'2024-05-30', revpar:'176/528', payback:'2.85年', irr:'33.73', rooms:'200', rp:'0/0', times:'0', decision:'通过', contract:'通过', effDate:'2026-10-13', status:'已生效', canEffect:false, scheduled:true, noticeStatus:'unpublished', noticeTime:'2026-10-13 09:00', actualPublishTime:'' },
+];
+
+function renderMeeting() {
+  document.getElementById('meetingTbody').innerHTML = meetingData.map(r => {
+    const docIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3370ff" stroke-width="2" style="vertical-align:middle;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+    const effectLink = r.canEffect
+      ? '<button class="btn-link" onclick="openEffectModal()">项目生效</button>'
+      : '<span style="color:#bfbfbf;">—</span>';
+    return `<tr>
+      <td><input type="checkbox"></td>
+      <td>${r.id}</td>
+      <td style="text-align:left;padding-left:10px;">${r.name}</td>
+      <td>${r.brand}</td>
+      <td>${r.no}</td>
+      <td>${r.dept}</td>
+      <td>${r.apply}</td>
+      <td>${r.revpar}</td>
+      <td>${r.payback}</td>
+      <td>${r.irr}</td>
+      <td>${r.rooms}</td>
+      <td>${r.rp}</td>
+      <td>${r.times}</td>
+      <td>${r.decision}</td>
+      <td>${docIcon}</td>
+      <td>${r.decision} ${docIcon}</td>
+      <td style="font-size:12px;">${r.effDate || '—'}</td>
+      <td><span class="tag ${r.status==='已生效'?'tag-green':'tag-blue'}">${r.status}</span></td>
+      <td style="font-size:12px;line-height:1.7;white-space:nowrap;">
+        <div>${noticeTag(r.noticeStatus, r.noticeTime)}</div>
+        <div>${r.noticeTime || '—'}</div>
+      </td>
+      <td style="text-align:left;padding-left:10px;line-height:2;">
+        <button class="btn-link" onclick="toast('查看项目详情（演示）')">详情</button>
+        <button class="btn-link" onclick="toast('项目费用（演示）')">项目费用</button><br>
+        <button class="btn-link" onclick="toast('查看日志（演示）')">查看日志</button>
+        <button class="btn-link" onclick="toast('认领流水（演示）')">认领流水</button><br>
+        ${effectLink}
+        ${r.scheduled ? '<br><button class="btn-link" onclick="openRevoke(\'effect\')">撤销生效</button>' : ''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== 模板数据 =====
+const tplData = [
+  { name:'云栖酒店-开业通告-V3.6', type:'开业通告', brand:'云栖酒店', fields:['酒店ID','酒店名称','酒店性质','酒店地址','开发大区','经营大区'], file:'云栖开业-V3.6.pptx', status:'on', updater:'张明', time:'09-10 09:01' },
+  { name:'云栖S-开业通告-V2.1', type:'开业通告', brand:'云栖S酒店', fields:['酒店ID','酒店名称','酒店地址','经营大区'], file:'云栖S开业-V2.1.pptx', status:'off', updater:'张明', time:'08-20 14:22' },
+  { name:'轻岚-开业通告-2026', type:'开业通告', brand:'轻岚酒店', fields:['酒店ID','酒店名称','酒店地址'], file:'轻岚开业-2026.pptx', status:'on', updater:'李娜', time:'09-01 11:05' },
+  { name:'云栖酒店-签约生效', type:'生效通告', brand:'云栖酒店', fields:['项目名称','生效日期','开发伙伴名称'], file:'云栖签约生效.pptx', status:'on', updater:'李娜', time:'09-20 15:32' },
+  { name:'轻岚-签约-2023', type:'生效通告', brand:'轻岚酒店', fields:['项目名称','生效日期','开发伙伴名称'], file:'轻岚签约-2023.pptx', status:'on', updater:'李娜', time:'08-15 10:10' },
+  { name:'见山签约-0319', type:'生效通告', brand:'见山', fields:['项目名称','生效日期','开发伙伴名称'], file:'见山签约-0319.pptx', status:'off', updater:'张明', time:'03-19 16:40' },
+];
+function renderTpl() {
+  document.getElementById('tplTbody').innerHTML = tplData.map((r,i) => `<tr>
+    <td><span class="btn-link" onclick="openTplEdit('编辑通告模板')">${r.name}</span></td>
+    <td><span class="tag ${r.type==='开业通告'?'tag-blue':'tag-orange'}">${r.type}</span></td>
+    <td>${r.brand}</td>
+    <td>${r.fields.slice(0,3).map(f=>`<span class="field-tag">${f}</span>`).join('')}${r.fields.length>3?`<span class="field-tag">+${r.fields.length-3}</span>`:''}</td>
+    <td><span class="switch ${r.status}" onclick="this.classList.toggle('on');toast(this.classList.contains('on')?'已启用':'已禁用')"></span></td>
+    <td style="font-size:12px;color:#8c8c8c;">${r.updater}<br>${r.time}</td>
+    <td>
+      <button class="btn-link" onclick="openTplEdit('编辑通告模板')">编辑</button>
+      <button class="btn-link" onclick="copyTpl(${i})">复制创建</button>
+      <button class="btn-link" onclick="toast('预览模板')">预览</button>
+      <button class="btn-link" style="color:#f5222d;" onclick="toast('删除需二次确认')">删除</button>
+    </td>
+  </tr>`).join('');
+}
+
+// ===== 开业审批数据 =====
+const approvalRows = [
+  { id:'3505028', name:'福建省泉州项目（轻岚酒店）', brand:'轻岚酒店3.3', completion:'班输(彭爽)竣工验收(通过)', operation:'凤笙(马剑)运营验收(通过)', qual:'资质检查(通过)', notice:'published', openDate:'2026-09-10', time:'2026-09-10 09:01' },
+  { id:'1100194', name:'北京项目（云栖酒店）', brand:'云栖酒店3.6', completion:'清泉(刘国华)竣工验收(通过)', operation:'奕海(刘博)运营验收(通过)', qual:'资质检查(通过)', notice:'unpublished', scheduled:true, openDate:'2026-10-15', time:'2026-10-13 09:00' },
+  { id:'3702048', name:'山东省项目（云栖S酒店）', brand:'云栖S酒店1.5', completion:'奕忱(沈奕忱)竣工验收(通过)', operation:'允月(孙珊珊)运营验收(通过)', qual:'资质检查(通过)', notice:'unpublished', openDate:'2026-10-20', time:'' },
+  { id:'3213010', name:'江苏省宿迁市沭阳县项目（云栖酒店）', brand:'云栖酒店3.5', completion:'从文(严佳鹏)竣工验收(通过)', operation:'月亮(霍月琴)运营验收(通过)', qual:'资质检查(通过)', notice:'unpublished', openDate:'2026-10-25', time:'' },
+  { id:'3302050', name:'浙江省宁波项目（云栖酒店）', brand:'云栖酒店3.6', completion:'奕忱(沈奕忱)竣工验收(通过)', operation:'木华(黎程)运营验收(通过)', qual:'资质检查(通过)', notice:'unpublished', openDate:'2026-11-01', time:'' },
+];
+function renderApproval() {
+  document.getElementById('approvalTbody').innerHTML = approvalRows.map(r => {
+    const tag = noticeTag(r.notice, r.time);
+    const tcell = r.time || '—';
+    const pubBtn = (r.notice === 'unpublished' && !r.scheduled) ? '<button class="btn-link" style="margin-left:14px;" onclick="openModal(\'modalOpen\')">发布开业通告 XX</button>' : '';
+    const revokeBtn = r.scheduled ? '<button class="btn-link" style="margin-left:14px;" onclick="openRevoke(\'open\')">撤销开业通告</button>' : '';
+    return `<tr>
+      <td>${r.id}</td><td>${r.name}</td><td>${r.brand}</td>
+      <td style="font-size:12px;">${r.completion}</td>
+      <td style="font-size:12px;">${r.operation}</td>
+      <td style="font-size:12px;">${r.qual}</td>
+      <td>${tag}</td><td style="font-size:12px;">${r.openDate}</td><td style="font-size:12px;">${tcell}</td>
+      <td style="white-space:nowrap;"><button class="btn-link" onclick="toast('打开审批编辑（演示）')">编辑</button>${pubBtn}${revokeBtn}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== 模块路由 =====
+const MODULES = {
+  meeting:   { nav:'dev',     group:'group-dev',     side:'meeting',   view:'meeting' },
+  templates: { nav:'archive', group:'group-archive', side:'templates', view:'templates' },
+  approval:  { nav:'open', group:'group-open',    side:'approval',  view:'approval', hideSide:true },
+};
+function navTo(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  window.scrollTo(0,0);
+}
+function gotoModule(mod, updateHash) {
+  const cfg = MODULES[mod];
+  if (!cfg) return;
+  document.body.classList.remove('is-home');
+  document.body.classList.toggle('no-side', !!cfg.hideSide);
+  document.querySelectorAll('.topnav-item').forEach(x =>
+    x.classList.toggle('active', x.getAttribute('data-nav') === cfg.nav));
+  document.querySelectorAll('.side-group').forEach(g =>
+    g.classList.toggle('active', g.id === cfg.group));
+  document.querySelectorAll('.side-item').forEach(x =>
+    x.classList.toggle('active', x.getAttribute('data-side') === cfg.side));
+  navTo(cfg.view);
+  if (updateHash !== false && location.hash !== '#' + mod)
+    history.replaceState(null, '', '#' + mod);
+}
+function goHome(updateHash) {
+  document.body.classList.add('is-home');
+  if (updateHash !== false && location.hash !== '#home')
+    history.replaceState(null, '', '#home');
+  window.scrollTo(0, 0);
+}
+function fieldChipsHtml(fields){
+  return fields.map(f=>`<span class="field-chip">${f}<span class="rm" onclick="this.parentElement.remove()">×</span></span>`).join('')
+    + '<button class="btn-link" onclick="toast(\'从字段库选择（演示）\')">+ 添加字段</button>';
+}
+function resetTplForm(){
+  document.getElementById('tplName').value = '';
+  document.getElementById('tplType').selectedIndex = 0;
+  document.getElementById('tplBrand').selectedIndex = 0;
+  document.getElementById('tplMail').value = 'alluser@yaduo.com';
+  document.getElementById('tplFields').innerHTML = fieldChipsHtml(['酒店ID','酒店名称','酒店性质','酒店地址','开发大区','经营大区']);
+}
+function openTplEdit(title) {
+  document.getElementById('tplEditTitle').textContent = title;
+  document.getElementById('tplEditBc').textContent = title.includes('新增') ? '新增模板' : '编辑模板';
+  resetTplForm();
+  navTo('templateEdit');
+}
+function copyTpl(i){
+  const s = tplData[i];
+  openTplEdit('新增通告模板');
+  document.getElementById('tplName').value = s.name + ' - 副本';
+  document.getElementById('tplType').value = s.type;
+  document.getElementById('tplBrand').value = s.brand;
+  document.getElementById('tplFields').innerHTML = fieldChipsHtml(s.fields);
+  toast('已基于「' + s.name + '」复制，模板文件 ' + s.file + ' 已带入，请确认后保存（新增默认禁用）');
+}
+
+// 顶部导航
+document.querySelectorAll('.topnav-item').forEach(el =>
+  el.addEventListener('click', () => {
+    const n = el.getAttribute('data-nav');
+    const mod = Object.keys(MODULES).find(k => MODULES[k].nav === n);
+    if (mod) gotoModule(mod);
+    else toast('演示：' + el.textContent.trim());
+  })
+);
+document.querySelectorAll('.topnav-right span').forEach(el =>
+  el.addEventListener('click', () => toast('演示：' + el.textContent.trim()))
+);
+
+// 左侧菜单
+document.querySelectorAll('.side-item').forEach(el =>
+  el.addEventListener('click', () => {
+    const s = el.getAttribute('data-side');
+    if (MODULES[s]) gotoModule(s);
+    else toast('演示：' + el.textContent.trim());
+  })
+);
+
+// 初始按 hash 定位（默认导航首页），并响应浏览器前进/后退
+const _initHash = location.hash.slice(1);
+if (MODULES[_initHash]) gotoModule(_initHash);
+else goHome();
+window.addEventListener('hashchange', () => {
+  const m = location.hash.slice(1);
+  if (MODULES[m]) gotoModule(m, false);
+  else goHome(false);
+});
+
+// ===== 弹窗 =====
+function openModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+function showPreview(which) {
+  document.querySelectorAll('.preview-content').forEach(p => p.classList.remove('active'));
+  document.getElementById('pc-' + which).classList.add('active');
+  document.getElementById('previewTitle').textContent =
+    which === 'open' ? '开业通告预览' : '生效通告预览';
+  document.getElementById('previewMask').classList.add('show');
+}
+function openOpenPreview(){ closeModal('modalOpen'); showPreview('open'); }
+function openEffectPreview(){ closeModal('modalEffect'); showPreview('effect'); }
+function closePreview(){ document.getElementById('previewMask').classList.remove('show'); }
+function confirmPub(){ closeModal('modalOpen'); toast('开业通告发布成功，已回写实际开业日期至 HLM 与主数据'); }
+function confirmEffect(){
+  closeModal('modalEffect');
+  const pub = document.getElementById('effNoticeSwitch').classList.contains('on');
+  toast(pub ? '生效成功，生效通告已发布，已回写生效日期至 HLM 与主数据' : '生效成功（未发布生效通告），已回写生效日期至 HLM 与主数据');
+}
+// ===== 生效定名：是否发布生效通告 =====
+function openEffectModal(){
+  const sw=document.getElementById('effNoticeSwitch');
+  sw.classList.remove('on');
+  const st=document.getElementById('effNoticeState'); st.textContent='否'; st.style.color='#8c8c8c';
+  document.getElementById('effectNoticeBox').style.display='none';
+  const epts=document.querySelectorAll('input[name=ept]'); epts[0].checked=true;
+  document.getElementById('effSchWrap').style.display='none';
+  openModal('modalEffect');
+}
+function toggleEffectNotice(){
+  const sw=document.getElementById('effNoticeSwitch');
+  const on=sw.classList.toggle('on');
+  const st=document.getElementById('effNoticeState');
+  st.textContent=on?'是':'否'; st.style.color=on?'#52c41a':'#8c8c8c';
+  document.getElementById('effectNoticeBox').style.display=on?'block':'none';
+}
+function toggleEffectSch(){
+  const c=document.querySelector('input[name=ept]:checked');
+  document.getElementById('effSchWrap').style.display=c.parentNode.textContent.includes('定时')?'block':'none';
+}
+// ===== 撤销通告 =====
+function openRevoke(type){ openModal(type==='open'?'modalRevokeOpen':'modalRevokeEffect'); }
+
+/* ===== 通告图片：自动生成 / 本地上传 ===== */
+const NOTICE_IMG_OPEN_SVG = '<svg class="notice-img-thumb" onclick="toast(\'查看通告大图（演示）\')" viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="180" rx="6" fill="#11403f"/><rect x="0" y="0" width="320" height="42" rx="6" fill="#0d3333"/><rect x="0" y="36" width="320" height="6" fill="#0d3333"/><path d="M32 28 L42 13 L52 28 Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><text x="64" y="29" fill="#d9e8e4" font-size="16" font-weight="bold" letter-spacing="2">开业通告</text><text x="20" y="98" fill="#ffffff" font-size="20" font-weight="bold">北京朝阳望京云栖X</text><text x="20" y="128" fill="#a9c6c0" font-size="13">2026-09-23 盛大开业</text><text x="20" y="160" fill="#7fa39c" font-size="11" letter-spacing="3">一家舒心的微笑公司</text></svg>';
+const NOTICE_IMG_EFFECT_SVG = '<svg class="notice-img-thumb" onclick="toast(\'查看通告大图（演示）\')" viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="180" rx="6" fill="#11403f"/><rect x="0" y="0" width="320" height="42" rx="6" fill="#0d3333"/><rect x="0" y="36" width="320" height="6" fill="#0d3333"/><path d="M32 28 L42 13 L52 28 Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><text x="64" y="29" fill="#d9e8e4" font-size="16" font-weight="bold" letter-spacing="2">生效通告</text><text x="20" y="98" fill="#ffffff" font-size="19" font-weight="bold">福建省泉州项目（轻岚酒店）</text><text x="20" y="128" fill="#a9c6c0" font-size="13">2026-09-23 签约生效</text><text x="20" y="160" fill="#7fa39c" font-size="11" letter-spacing="3">一家舒心的微笑公司</text></svg>';
+function noticeImgIds(which){ return which==='open' ? ['openNoticeImg','openNoticeImgStatus'] : ['effNoticeImg','effNoticeImgStatus']; }
+function renderNoticeImg(which, statusText, toastMsg){
+  if(toastMsg){ toast(toastMsg); }
+  var ids=noticeImgIds(which);
+  var box=document.getElementById(ids[0]);
+  box.innerHTML = (which==='open'?NOTICE_IMG_OPEN_SVG:NOTICE_IMG_EFFECT_SVG)
+    + '<button class="notice-img-del" onclick="clearNoticeImg(\''+which+'\')" title="删除">×</button>';
+  box.style.display='inline-block';
+  document.getElementById(ids[1]).textContent=statusText;
+}
+function genNoticeImg(which){
+  renderNoticeImg(which, '已自动生成并上传', '正在按模板与填充字段自动生成通告图片…');
+}
+function uploadNoticeImg(which){
+  renderNoticeImg(which, '已上传', '请选择本地图片上传（演示）');
+}
+function clearNoticeImg(which){
+  var ids=noticeImgIds(which);
+  var box=document.getElementById(ids[0]);
+  box.innerHTML=''; box.style.display='none';
+  document.getElementById(ids[1]).textContent='';
+}
+function confirmRevoke(type){
+  closeModal(type==='open'?'modalRevokeOpen':'modalRevokeEffect');
+  toast('已撤销，本次通告将不再发送');
+}
+function toggleSch(){
+  const c = document.querySelector('input[name=pt]:checked');
+  document.getElementById('schWrap').style.display = c.parentNode.textContent.includes('定时') ? 'block' : 'none';
+}
+
+let tt;
+function toast(m){
+  const t = document.getElementById('toast');
+  t.textContent = m; t.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+renderMeeting();
+renderTpl();
+renderApproval();
+</script>
+
+
+</body></html>
