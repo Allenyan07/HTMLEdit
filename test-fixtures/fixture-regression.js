@@ -283,20 +283,12 @@ function parseResult(dom) {
 const FIXTURES = process.argv.slice(2).length
   ? process.argv.slice(2)
   : ['01-static-article.html', '02-form-controls.html', '03-interactive-admin.html',
-     '04-dynamic-runtime.html', '05-style-inheritance.html', '09-data-driven-render.html'];
+     '04-dynamic-runtime.html', '05-style-inheritance.html', '09-script-template.html'];
 
 // 已复核、确认可接受的预期行为变化台账。
 // 任何不在此台账里的变化都会让本脚本以非 0 退出——这样它才是一道真正的闸门。
 const REVIEWED = {
-  '09-data-driven-render.html': {
-    description: 'P1-10 修复：这 9 处原本被静默写到隐藏表单的 field-chip 上（源文件 445-448 行），'
-      + '用户完全看不到变化；现在改为明确拒绝',
-    match: (row) => row.cls === 'field-tag'
-      && /^L44[5-8]\b/.test(row.beforeWhere)
-      && row.before === 'byText'
-      && row.after.indexOf('refused:') === 0,
-    expected: 9
-  }
+  // 09 已换成合成的脚本模板 fixture，没有历史豁免项
 };
 
 let regressions = 0;

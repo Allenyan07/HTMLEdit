@@ -17,7 +17,7 @@ const RawPatch = new Function(
 )();
 
 const CASE_DIR = path.join(__dirname, 'html-cases');
-const FIXTURE_09 = fs.readFileSync(path.join(CASE_DIR, '09-data-driven-render.html'), 'utf8');
+const FIXTURE_09 = fs.readFileSync(path.join(CASE_DIR, '09-script-template.html'), 'utf8');
 const FIXTURE_04 = fs.readFileSync(path.join(CASE_DIR, '04-dynamic-runtime.html'), 'utf8');
 
 let passed = 0;
@@ -44,27 +44,27 @@ function countOf(html, re) {
 
 console.log('\n[1] 安全闸门');
 check('空新文本被拒（EMPTY）', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '   ');
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '   ');
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.reason, 'EMPTY');
 });
 
 check('含单引号的新文本被拒（UNSAFE_CHAR）', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', "it's");
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', "it's");
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.reason, 'UNSAFE_CHAR');
 });
 
 check('含反引号/反斜杠/尖括号的新文本一律被拒', () => {
   ['a`b', 'a\\b', 'a<b', 'a>b', 'a"b'].forEach((bad) => {
-    const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', bad);
+    const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', bad);
     assert.strictEqual(r.ok, false, '应拒绝: ' + bad);
     assert.strictEqual(r.reason, 'UNSAFE_CHAR', '应拒绝: ' + bad);
   });
 });
 
 check('非法标签名被拒（BAD_TAG）', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button"onload', '撤销生效', '新文案');
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button"onload', '停用', '新文案');
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.reason, 'BAD_TAG');
 });
@@ -83,20 +83,20 @@ check('单字符文本被拒（LOW_INFORMATION）', () => {
   assert.strictEqual(r.reason, 'LOW_INFORMATION');
 });
 
-console.log('\n[2] 真实 fixture 命中（09-data-driven-render.html）');
+console.log('\n[2] 脚本模板 fixture 命中（09-script-template.html）');
 
 // 这些文案在源文件里是 <script> 内的模板字面量，与实测行号一一对应
 const HITS = [
-  { tag: 'button', text: '撤销生效', line: 782, strategy: 'literal-script' },
-  { tag: 'button', text: '详情', line: 777, strategy: 'literal-script' },
-  { tag: 'button', text: '项目费用', line: 778, strategy: 'literal-script' },
-  { tag: 'button', text: '查看日志', line: 779, strategy: 'literal-script' },
-  { tag: 'button', text: '认领流水', line: 780, strategy: 'literal-script' },
-  { tag: 'button', text: '项目生效', line: 751, strategy: 'literal-script' },
-  { tag: 'button', text: '删除', line: 809, strategy: 'literal-script' },
-  { tag: 'button', text: '复制创建', line: 807, strategy: 'literal-script' },
-  { tag: 'button', text: '发布开业通告 XX', line: 826, strategy: 'literal-script' },
-  { tag: 'button', text: '撤销开业通告', line: 827, strategy: 'literal-script' }
+  { tag: 'button', text: '停用', line: 72, strategy: 'literal-script' },
+  { tag: 'button', text: '详情', line: 67, strategy: 'literal-script' },
+  { tag: 'button', text: '费用明细', line: 68, strategy: 'literal-script' },
+  { tag: 'button', text: '查看日志', line: 69, strategy: 'literal-script' },
+  { tag: 'button', text: '认领记录', line: 70, strategy: 'literal-script' },
+  { tag: 'button', text: '启用', line: 71, strategy: 'literal-script' },
+  { tag: 'button', text: '删除', line: 85, strategy: 'literal-script' },
+  { tag: 'button', text: '复制', line: 84, strategy: 'literal-script' },
+  { tag: 'button', text: '发布', line: 86, strategy: 'literal-script' },
+  { tag: 'button', text: '撤销', line: 87, strategy: 'literal-script' }
 ];
 
 HITS.forEach((hit) => {
@@ -117,7 +117,7 @@ check('静态 HTML 元素文本走模式 A，strategy=literal-tag', () => {
 });
 
 check('回填结果只改一行，且内容正确', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '撤销生效通告');
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '停用该项');
   assert.strictEqual(r.ok, true);
   const before = FIXTURE_09.split('\n');
   const after = r.html.split('\n');
@@ -127,11 +127,11 @@ check('回填结果只改一行，且内容正确', () => {
     if (before[i] !== after[i]) changed += 1;
   }
   assert.strictEqual(changed, 1, '只能改 1 行，实际 ' + changed);
-  assert.ok(after[781].indexOf('>撤销生效通告</button>') !== -1, '替换结果应正确');
+  assert.ok(after[71].indexOf('>停用该项</button>') !== -1, '替换结果应正确');
 });
 
 check('回填后 <script> 数量不变且语法仍可执行', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '撤销生效通告');
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '停用该项');
   assert.strictEqual(r.ok, true);
   assert.strictEqual(countOf(r.html, /<script\b/gi), countOf(FIXTURE_09, /<script\b/gi));
   assert.strictEqual(countOf(r.html, /<\/script\s*>/gi), countOf(FIXTURE_09, /<\/script\s*>/gi));
@@ -142,27 +142,27 @@ check('回填后 <script> 数量不变且语法仍可执行', () => {
 
 console.log('\n[3] 平局裁决（同文案多候选时用 onclick 等属性值区分）');
 
-check('「编辑」无 anchors 时拒绝（AMBIGUOUS），候选为 806 / 834', () => {
+check('「编辑」无 anchors 时拒绝（AMBIGUOUS），候选为 82 / 83', () => {
   const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '编辑', '编辑X');
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.reason, 'AMBIGUOUS');
-  assert.deepStrictEqual(r.diagnostics.candidates.map((c) => c.line), [806, 834]);
+  assert.deepStrictEqual(r.diagnostics.candidates.map((c) => c.line), [82, 83]);
 });
 
-check('anchors=模板行 onclick → 命中 806', () => {
+check('anchors=模板行 onclick → 命中 82', () => {
   const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '编辑', '编辑X', {
-    anchors: ["openTplEdit('编辑通告模板')"]
+    anchors: ["openEdit('标准流程模板')"]
   });
   assert.strictEqual(r.ok, true, '应命中，实际: ' + r.reason);
-  assert.strictEqual(r.line, 806);
+  assert.strictEqual(r.line, 82);
 });
 
-check('anchors=审批行 onclick → 命中 834（跨 JS 转义比对）', () => {
+check('anchors=审批行 onclick → 命中 83（跨 JS 转义比对）', () => {
   const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '编辑', '编辑X', {
     anchors: ["toast('打开审批编辑（演示）')"]
   });
   assert.strictEqual(r.ok, true, '应命中，实际: ' + r.reason);
-  assert.strictEqual(r.line, 834);
+  assert.strictEqual(r.line, 83);
 });
 
 check('anchors 无法区分时仍拒绝，不猜', () => {
@@ -174,23 +174,23 @@ check('anchors 无法区分时仍拒绝，不猜', () => {
 });
 
 check('anchors 绝不会把唯一候选判失败', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '撤销生效通告', {
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '停用该项', {
     anchors: ['完全不存在的属性值']
   });
   assert.strictEqual(r.ok, true, '唯一候选不应因 anchors 不匹配而失败');
-  assert.strictEqual(r.line, 782);
+  assert.strictEqual(r.line, 72);
 });
 
 console.log('\n[4] 正确拒绝（数据插值渲染的文案）');
 
-check('「合同通过」来自 ${r.status} 插值 → 拒绝并给出脚本行号', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'span', '合同通过', '合同已通过');
+check('「审批通过」来自 ${r.status} 插值 → 拒绝并给出脚本行号', () => {
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'span', '审批通过', '审批已完成');
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.reason, 'NOT_FOUND');
   assert.strictEqual(r.diagnostics.candidates.length, 0);
   const inScript = r.diagnostics.occurrences.filter((o) => o.inScript);
   assert.ok(inScript.length > 0, '应报告脚本内的出现位置');
-  assert.strictEqual(inScript[0].line, 742);
+  assert.strictEqual(inScript[0].line, 50);
 });
 
 check('诊断信息能区分 文本 / 注释 / 脚本 三种藏身处', () => {
@@ -200,12 +200,12 @@ check('诊断信息能区分 文本 / 注释 / 脚本 三种藏身处', () => {
   assert.ok(occ.some((o) => o.kind === 'comment'), '应识别出 HTML 注释内的出现');
   assert.ok(occ.some((o) => o.kind === 'script'), '应识别出脚本内的出现');
   assert.ok(occ.every((o) => o.inComment === (o.kind === 'comment' || o.kind === 'jscomment')));
-  assert.deepStrictEqual(r.diagnostics.scriptRanges, [{ startLine: 733, endLine: 1017 }]);
+  assert.deepStrictEqual(r.diagnostics.scriptRanges, [{ startLine: 48, endLine: 93 }]);
 });
 
-check('「合同通过」的出现分类：静态 option 在文本区，数据在脚本区', () => {
-  const occ = RawPatch.classifyOccurrences(FIXTURE_09, '合同通过');
-  assert.deepStrictEqual(occ.map((o) => [o.line, o.kind]), [[345, 'text'], [742, 'script'], [743, 'script']]);
+check('「审批通过」的出现分类：静态 option 在文本区，数据在脚本区', () => {
+  const occ = RawPatch.classifyOccurrences(FIXTURE_09, '审批通过');
+  assert.deepStrictEqual(occ.map((o) => [o.line, o.kind]), [[32, 'text'], [50, 'script'], [51, 'script']]);
 });
 
 console.log('\n[5] 注释区剔除');
@@ -378,20 +378,20 @@ check('扫描器能把 <!DOCTYPE> 与 HTML 注释都归入不参与替换的区�
 
 console.log('\n[8] 独立缺陷 P1-10：同标签同文本但其实是另一个元素');
 
-// 真实案例：通告模板表格里 <span class="field-tag">酒店ID</span>（运行时由 tplData 渲染）
-// 曾经被写到隐藏表单里 <span class="field-chip">酒店ID</span>（源文件 445 行）。
+// 真实案例：脚本模板渲染的 <span class="field-tag">流程名称</span>
+// 曾经被写到隐藏表单里另一个同标签同文本的元素上。
 // 原因是只按「同标签 + 同文本」匹配，不看 class。
 
 check('class 不兼容的同文元素被排除', () => {
-  const src = '<html><body><span class="field-chip">酒店ID</span></body></html>';
-  const r = RawPatch.patchSourceText(src, 'span', '酒店ID', '酒店 ID', { elementClasses: 'field-tag' });
+  const src = '<html><body><span class="field-chip">工单ID</span></body></html>';
+  const r = RawPatch.patchSourceText(src, 'span', '工单ID', '工单 ID', { elementClasses: 'field-tag' });
   assert.strictEqual(r.ok, false, '不得写到 class 不同的元素上');
   assert.strictEqual(r.reason, 'NOT_FOUND');
 });
 
 check('class 兼容时正常命中', () => {
-  const src = '<html><body><span class="field-chip">酒店ID</span></body></html>';
-  const r = RawPatch.patchSourceText(src, 'span', '酒店ID', '酒店 ID', { elementClasses: 'field-chip' });
+  const src = '<html><body><span class="field-chip">工单ID</span></body></html>';
+  const r = RawPatch.patchSourceText(src, 'span', '工单ID', '工单 ID', { elementClasses: 'field-chip' });
   assert.strictEqual(r.ok, true, '实际: ' + r.reason);
 });
 
@@ -408,23 +408,23 @@ check('候选 class 含模板表达式时跳过该比对（不误拒）', () => 
 });
 
 check('elementClasses 缺省时不做该比对（向后兼容）', () => {
-  const src = '<html><body><span class="field-chip">酒店ID</span></body></html>';
-  const r = RawPatch.patchSourceText(src, 'span', '酒店ID', '酒店 ID');
+  const src = '<html><body><span class="field-chip">工单ID</span></body></html>';
+  const r = RawPatch.patchSourceText(src, 'span', '工单ID', '工单 ID');
   assert.strictEqual(r.ok, true);
 });
 
 check('真实 fixture 在传入 elementClasses 后依然命中正确行', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '撤销生效通告', {
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '停用该项', {
     elementClasses: 'btn-link'
   });
   assert.strictEqual(r.ok, true, '实际: ' + r.reason);
-  assert.strictEqual(r.line, 782);
+  assert.strictEqual(r.line, 72);
   const r2 = RawPatch.patchSourceText(FIXTURE_09, 'button', '编辑', '编辑X', {
     elementClasses: 'btn-link',
-    anchors: ["openTplEdit('编辑通告模板')"]
+    anchors: ["openEdit('标准流程模板')"]
   });
   assert.strictEqual(r2.ok, true, '实际: ' + r2.reason);
-  assert.strictEqual(r2.line, 806);
+  assert.strictEqual(r2.line, 82);
 });
 
 console.log('\n[9] 闸门：源文件中结构已静态存在时不许改写 <script>');
@@ -449,7 +449,7 @@ check('allowScript=false 时静态 HTML 候选仍可正常命中', () => {
 });
 
 check('真实 fixture 的运行时表格元素在 allowScript=false 下被正确拒绝', () => {
-  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '撤销生效通告', { allowScript: false });
+  const r = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '停用该项', { allowScript: false });
   assert.strictEqual(r.ok, false, '该按钮在源文件里无静态结构，调用方应传 allowScript=true');
 });
 
@@ -475,8 +475,8 @@ check('editor.js 的同文兜底已加 class 兼容性过滤', () => {
 console.log('\n[10] 边界与原子性（独立审计缺口断言）');
 
 check('G3 tagName 大小写不敏感，传大写不得静默失效', () => {
-  const up = RawPatch.patchSourceText(FIXTURE_09, 'BUTTON', '撤销生效', '撤销生效通告');
-  const lo = RawPatch.patchSourceText(FIXTURE_09, 'button', '撤销生效', '撤销生效通告');
+  const up = RawPatch.patchSourceText(FIXTURE_09, 'BUTTON', '停用', '停用该项');
+  const lo = RawPatch.patchSourceText(FIXTURE_09, 'button', '停用', '停用该项');
   assert.strictEqual(up.ok, true);
   assert.strictEqual(lo.ok, true);
   assert.strictEqual(up.html, lo.html);

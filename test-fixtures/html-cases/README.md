@@ -18,7 +18,7 @@
 - `04-dynamic-runtime.html`：运行时渲染和临时 DOM，验证整页保存是否会固化运行时状态。
 - `05-style-inheritance.html`：CSS 继承、响应式字号、主题样式，验证 inline style 风险。
 - `06-iframe-shell.html`：iframe 壳页面，加载子页面，验证 frame 内编辑保存。
-- `09-data-driven-render.html`：**数据驱动渲染页**（复刻自真实原型）。三个表体在源文件里是空的，内容全部由 `<script>` 里的数据数组 + 模板字面量在运行时渲染。用于验证 P1-09：模板里写死的文案能否回填进源文件、数据插值渲染的文案能否被正确拒绝。
+- `09-script-template.html`：**脚本模板渲染页**（合成数据，无真实业务内容）。表格与卡片在源文件里是空容器，内容全部由 `<script>` 里的数据数组 + 模板字面量在运行时渲染。用于验证 P1-09：模板里写死的文案能否回填进源文件、数据插值渲染的文案能否被正确拒绝。
 - `frames/profile.html`：iframe 子页面。
 - `module-a/detail.html` 与 `module-b/detail.html`：同名文件定位风险。
 - `p1-03-open-this/detail.html` 与 `p1-03-authorized-root/detail.html`：路径推断失败后按同名文件 fallback 的复现场景。
@@ -31,9 +31,9 @@
 - 在两个 `detail.html` 中分别编辑，确认保存是否落到正确文件。
 - 打开 `p1-03-open-this/detail.html`，但故意授权 `p1-03-authorized-root` 目录，确认是否误写授权目录里的同名文件。
 - 在 `05-style-inheritance.html` 只改颜色，确认是否额外固化了字号/粗细/斜体。
-- 在 `09-data-driven-render.html` 改表格操作列的「撤销生效」，确认保存后源文件第 782 行的模板文案被正确替换。
-- 在 `09-data-driven-render.html` 改「项目状态」列的「合同通过」（来自数据插值），确认被拒绝且提示里给出源文件行号，而不是笼统报错。
-- 在 `09-data-driven-render.html` 改带样式的动态元素，确认整条被拒绝并提示「只能改文字」。
+- 在 `09-script-template.html` 改表格操作列的「撤销生效」，确认保存后源文件第 72 行的模板文案被正确替换。
+- 在 `09-script-template.html` 改「状态」列的「审批通过」（来自数据插值），确认被拒绝且提示里给出源文件行号，而不是笼统报错。
+- 在 `09-script-template.html` 改带样式的动态元素，确认整条被拒绝并提示「只能改文字」。
 
 ## 自动化测试
 
