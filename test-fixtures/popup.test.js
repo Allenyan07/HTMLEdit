@@ -69,7 +69,15 @@ function buildHarness(dir, opts) {
       activeBtn: (function () {
         var b = document.querySelector('.mode-btn.active');
         return b ? b.dataset.mode : '';
-      })()
+      })(),
+      alertVisible: (function () {
+        var a = document.getElementById('fileAccessAlert');
+        return !!(a && !a.hidden);
+      })(),
+      buttonsDisabled: Array.prototype.every.call(
+        document.querySelectorAll('.mode-btn'),
+        function (b) { return b.disabled; }
+      )
     });
     document.body.appendChild(pre);
   }, 500);
@@ -133,6 +141,9 @@ try {
     if (!r) { check(c.name, false, '页面没有产出结果，DOM 长度 ' + dom.length); if (process.env.DEBUG_DOM) fs.writeFileSync('/tmp/dom-' + i + '.html', dom); continue; }
     check(c.name, r.shortcutHidden === c.expectHidden && r.shortcutText === c.expectText,
       'hidden=' + r.shortcutHidden + ' text=' + JSON.stringify(r.shortcutText) + ' 状态文字=' + JSON.stringify(r.label));
+    if (c.mode !== 'paused') {
+      check(c.name + '｜未弹权限警告', r.alertVisible === false, 'alertVisible=' + r.alertVisible);
+    }
   }
 
   // 受限状态也不该挂着键位
@@ -141,6 +152,12 @@ try {
     const r = readResult(run(url, path.join(dir, 'pfa')));
     check('未开启文件访问权限时不显示键位徽标', r && r.shortcutHidden === true && r.shortcutText === '',
       r ? 'hidden=' + r.shortcutHidden + ' 状态文字=' + JSON.stringify(r.label) : '无结果');
+    check('未开启文件访问权限时弹出醒目警告块', r && r.alertVisible === true,
+      r ? 'alertVisible=' + r.alertVisible : '无结果');
+    check('未开启文件访问权限时三个模式按钮全部禁用', r && r.buttonsDisabled === true,
+      r ? 'buttonsDisabled=' + r.buttonsDisabled : '无结果');
+    check('状态文字点明是权限问题', r && r.label.indexOf('文件访问权限') !== -1,
+      r ? JSON.stringify(r.label) : '无结果');
   }
 } finally {
   if (!process.env.KEEP_DIR) fs.rmSync(dir, { recursive: true, force: true }); else console.log("临时目录保留于: " + dir);

@@ -11,6 +11,18 @@
       <span class="status-label" id="statusLabel">未注入</span>
       <span class="status-shortcut" id="statusShortcut" hidden></span>
     </div>
+    <div class="popup-alert" id="fileAccessAlert" hidden>
+      <div class="popup-alert-title">
+        <span aria-hidden="true">⚠️</span>
+        <span>本地 HTML 页面需要额外授权</span>
+      </div>
+      <ol class="popup-alert-steps">
+        <li>地址栏打开 <code>chrome://extensions</code></li>
+        <li>找到「页改笔 HTMLEdit」→ 点「详细信息」</li>
+        <li>打开「允许访问文件网址」，回到页面刷新</li>
+      </ol>
+      <div class="popup-alert-note">这是 Chrome 的安全默认值（默认关闭），开一次即可。</div>
+    </div>
     <div class="mode-segment" role="group" aria-label="模式切换">
       <button class="mode-btn" id="offBtn" data-mode="paused">暂停</button>
       <button class="mode-btn" id="editBtn" data-mode="edit">编辑</button>

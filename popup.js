@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const statusText = document.getElementById('statusText');
   const statusLabel = document.getElementById('statusLabel');
   const statusShortcut = document.getElementById('statusShortcut');
+  const fileAccessAlert = document.getElementById('fileAccessAlert');
   // 实际生效的快捷键（popup 是扩展页面，可以直接读 chrome.commands）
   let shortcutMap = { edit: '', annotate: '', export: '' };
   const hintText = document.getElementById('hintText');
@@ -71,6 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function setStatusText(text) {
     statusLabel.textContent = text;
     hideShortcut();
+    // 任何正常状态都先收起警告块，只有 showFileAccessBlocked 会显式打开
+    if (fileAccessAlert) fileAccessAlert.hidden = true;
   }
 
   function hideShortcut() {
@@ -201,7 +204,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function showFileAccessBlocked() {
     setStatusText('需要开启文件访问权限');
     statusText.classList.remove('active', 'edit');
-    hintText.textContent = '扩展详情 → 打开「允许访问文件网址」→ 回到页面刷新（工具栏图标出现红色「!」通常就是这个原因）';
+    // 上面警告块已列出完整步骤，这里只补一句关键前提，避免重复
+    hintText.textContent = '开关打开后必须刷新页面，扩展才会注入到本地 HTML';
     showEditAuth = false;
     authBtn.hidden = true;
     editState.hidden = true;
@@ -209,6 +213,8 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.remove('active');
     });
     setControlsDisabled(true);
+    // 醒目提示：三行可执行步骤 + 说明这是 Chrome 的默认值
+    if (fileAccessAlert) fileAccessAlert.hidden = false;
   }
 
   function showInjectionFailed() {

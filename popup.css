@@ -84,6 +84,48 @@ body {
   font-weight: 500;
 }
 
+/* 文件访问权限未开启时的醒目提示（这是本地 HTML 用户最常踩的坑） */
+.popup-alert {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 34, 45, 0.3);
+  border-left: 3px solid #f5222d;
+  border-radius: 6px;
+  background: rgba(245, 34, 45, 0.05);
+}
+
+.popup-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #a8071a;
+}
+
+.popup-alert-steps {
+  margin: 0;
+  padding-left: 17px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: #4e5969;
+}
+
+.popup-alert-steps code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #f2f3f5;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.popup-alert-note {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: #86909c;
+}
+
 .mode-segment {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
