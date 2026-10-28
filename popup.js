@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function showFileAccessBlocked() {
     setStatusText('需要开启文件访问权限');
     statusText.classList.remove('active', 'edit');
-    hintText.textContent = '请在 Chrome 扩展详情中开启“允许访问文件网址”，然后刷新当前 HTML 页面';
+    hintText.textContent = '扩展详情 → 打开「允许访问文件网址」→ 回到页面刷新（工具栏图标出现红色「!」通常就是这个原因）';
     showEditAuth = false;
     authBtn.hidden = true;
     editState.hidden = true;

@@ -41,6 +41,9 @@ function makeEnv(options) {
   const msgListeners = [];
   const cmdListeners = [];
   const icons = [];
+  const badges = [];      // chrome.action.setBadgeText 调用记录
+  const titles = [];      // chrome.action.setTitle 调用记录
+  const updatedListeners = [];
 
   const chrome = {
     runtime: {
@@ -62,10 +65,16 @@ function makeEnv(options) {
         remove(keys, cb) { (keys || []).forEach((k) => delete store[k]); if (cb) cb(); }
       }
     },
-    action: { setIcon(o) { icons.push(o); return Promise.resolve(); } },
+    action: {
+      setIcon(o) { icons.push(o); return Promise.resolve(); },
+      setBadgeText(o) { badges.push(o); },
+      setBadgeBackgroundColor(o) { badges.push({ color: o.color }); },
+      setTitle(o) { titles.push(o); }
+    },
+    extension: { isAllowedFileSchemeAccess(cb) { cb(opts.fileAccess !== false); } },
     tabs: {
       query(q, cb) { cb([{ id: TAB_ID, url: TAB_URL }]); },
-      get(id, cb) { cb({ id: id, url: TAB_URL }); },
+      get(id, cb) { cb({ id: id, url: opts.tabUrl || TAB_URL }); },
       // 两种签名：sendMessage(id, msg, cb) 与 sendMessage(id, msg, {frameId}, cb)
       sendMessage(id, msg, optsOrCb, maybeCb) {
         const cb = typeof optsOrCb === 'function' ? optsOrCb : maybeCb;
@@ -74,7 +83,7 @@ function makeEnv(options) {
         if (typeof cb === 'function') cb({});
       },
       onRemoved: { addListener() {} },
-      onUpdated: { addListener() {} }
+      onUpdated: { addListener(f) { updatedListeners.push(f); } }
     },
     webNavigation: {
       onCommitted: { addListener() {} },
@@ -123,7 +132,7 @@ function makeEnv(options) {
   // 让 editCount 的初始状态可预置
   if (opts.preStorage) Object.assign(store, opts.preStorage);
 
-  return { ctx, sent, store, msgListeners, cmdListeners, icons };
+  return { ctx, sent, store, msgListeners, cmdListeners, icons, badges, titles, updatedListeners };
 }
 
 function fireCommand(env, name) {
@@ -340,6 +349,44 @@ const MODE_KEY = 'proto_mode_' + TAB_ID;
     const r = await sendMessage(env, { type: 'GET_SHORTCUTS' });
     check('Chrome 未分配快捷键时回传空串（界面显示“未分配”而非假键位）',
       r.edit === '' && r.annotate === '' && r.export === '', JSON.stringify(r));
+  }
+
+  /* 11. file:// 且未开「允许访问文件网址」→ 明确报错 + 图标打标 */
+  {
+    const env = makeEnv({ os: 'mac', fileAccess: false });
+    const r = await sendMessage(env, { type: 'SET_MODE', mode: 'edit' });
+    check('file:// 未开文件访问 → FILE_ACCESS_DENIED',
+      r && r.success === false && r.error && r.error.code === 'FILE_ACCESS_DENIED',
+      JSON.stringify(r && r.error));
+    check('同时在工具栏图标上打「!」标记',
+      env.badges.some((b) => b.text === '!'), JSON.stringify(env.badges));
+    const lastTitle = env.titles.length ? env.titles[env.titles.length - 1].title : '';
+    check('图标 tooltip 说明了怎么修（含「允许访问文件网址」）',
+      lastTitle.indexOf('允许访问文件网址') !== -1, lastTitle);
+  }
+
+  /* 12. file:// 且已开权限 → 正常切换，并撤掉标记 */
+  {
+    const env = makeEnv({ os: 'mac', fileAccess: true });
+    const r = await sendMessage(env, { type: 'SET_MODE', mode: 'edit' });
+    check('file:// 已开文件访问 → 正常切换', r && r.success === true, JSON.stringify(r));
+    check('成功后清除图标标记', env.badges.some((b) => b.text === ''), JSON.stringify(env.badges));
+  }
+
+  /* 13. http 页面与「文件访问」开关无关 */
+  {
+    const env = makeEnv({ os: 'mac', fileAccess: false, tabUrl: 'http://example.com/a.html' });
+    const r = await sendMessage(env, { type: 'SET_MODE', mode: 'annotate' });
+    check('http 页面不受文件访问开关影响', r && r.success === true, JSON.stringify(r));
+  }
+
+  /* 14. 页面加载完成时主动体检并打标（用户还没按键就能看到） */
+  {
+    const env = makeEnv({ os: 'mac', fileAccess: false });
+    env.updatedListeners.forEach((f) => f(TAB_ID, { status: 'complete' }));
+    await wait(120);
+    check('页面加载完成即主动检测并打标',
+      env.badges.some((b) => b.text === '!'), JSON.stringify(env.badges));
   }
 
   console.log('\n' + '─'.repeat(56));

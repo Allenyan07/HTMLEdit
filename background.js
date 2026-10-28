@@ -114,23 +114,58 @@ function applyMode(tabId, mode, topLevelUrl, seq) {
       return { success: true };
     }
 
-    return ensureContentScriptsInjected(tabId).then(function(injected) {
+    // 注入前先判 file:// 权限：这是最常见的失败原因，提前判能给出确定原因
+    return resolveTabUrl(tabId, url).then(function(actualUrl) {
+      if (!isFileUrl(actualUrl)) return true;
+      return checkFileSchemeAccess();
+    }).then(function(fileAccessOk) {
+      if (!fileAccessOk) {
+        markActionNotice(tabId, FILE_ACCESS_NOTICE);
+        return {
+          success: false,
+          error: { code: 'FILE_ACCESS_DENIED', message: FILE_ACCESS_NOTICE }
+        };
+      }
+      return ensureContentScriptsInjected(tabId).then(function(injected) {
       // 注入是这条链里最慢的一步，回来时必须再确认一次没被新按键取代
       if (isStale()) return SUPERSEDED;
       if (!injected) {
-        return {
-          success: false,
-          error: {
-            code: 'INJECTION_FAILED',
-            message: 'Could not inject content scripts into the current page'
+        // 注入失败时再确认一次：file:// 且没权限 → 报明确原因，而不是笼统的注入失败
+        return resolveTabUrl(tabId, url).then(function(finalUrl) {
+          if (!isFileUrl(finalUrl)) {
+            return {
+              success: false,
+              error: {
+                code: 'INJECTION_FAILED',
+                message: 'Could not inject content scripts into the current page'
+              }
+            };
           }
-        };
+          return checkFileSchemeAccess().then(function(ok) {
+            if (ok) {
+              return {
+                success: false,
+                error: {
+                  code: 'INJECTION_FAILED',
+                  message: 'Could not inject content scripts into the current page'
+                }
+              };
+            }
+            markActionNotice(tabId, FILE_ACCESS_NOTICE);
+            return {
+              success: false,
+              error: { code: 'FILE_ACCESS_DENIED', message: FILE_ACCESS_NOTICE }
+            };
+          });
+        });
       }
       tabStates[tabId] = { active: true, mode: normalized, topLevelUrl: url, editCount: prevCount };
       setIconState(tabId, getIconStateForMode(normalized));
+      clearActionNotice(tabId);   // 切换成功，撤掉之前的权限提示
       persistTabState(tabId);
       sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: normalized });
       return { success: true };
+      });
     });
   });
 }
@@ -486,6 +521,61 @@ async function getEditAuthState() {
   };
 }
 
+// ───────── 文件访问权限：静默失败的根源 ─────────
+// file:// 页面必须先开「允许访问文件网址」，否则 content script 完全不注入：
+// PING 无响应、executeScript 一样被拒，而失败消息又没有脚本能接收 ——
+// 用户看到的就是「点了/按了，什么都没发生」。
+var FILE_ACCESS_NOTICE = '需要开启「允许访问文件网址」：扩展详情 → 打开该开关 → 刷新页面';
+
+function isFileUrl(url) {
+  return typeof url === 'string' && url.indexOf('file://') === 0;
+}
+
+// 拿不到 API 时一律放行，绝不因为检测本身而阻断正常流程
+function checkFileSchemeAccess() {
+  return new Promise(function(resolve) {
+    var api = chrome.extension && chrome.extension.isAllowedFileSchemeAccess;
+    if (typeof api !== 'function') { resolve(true); return; }
+    try {
+      api.call(chrome.extension, function(allowed) { resolve(!!allowed); });
+    } catch (e) {
+      resolve(true);
+    }
+  });
+}
+
+function resolveTabUrl(tabId, hint) {
+  if (hint) return Promise.resolve(hint);
+  return new Promise(function(resolve) {
+    if (!tabId || !chrome.tabs || !chrome.tabs.get) { resolve(''); return; }
+    try {
+      chrome.tabs.get(tabId, function(tab) { resolve((tab && tab.url) || ''); });
+    } catch (e) {
+      resolve('');
+    }
+  });
+}
+
+// 页面里没有 content script 时，工具栏角标是唯一还能传达信息的通道
+function markActionNotice(tabId, message) {
+  if (!tabId) return;
+  try {
+    chrome.action.setBadgeText({ tabId: tabId, text: '!' });
+    if (chrome.action.setBadgeBackgroundColor) {
+      chrome.action.setBadgeBackgroundColor({ tabId: tabId, color: '#f5222d' });
+    }
+    chrome.action.setTitle({ tabId: tabId, title: '页改笔 HTMLEdit — ' + message });
+  } catch (e) {}
+}
+
+function clearActionNotice(tabId) {
+  if (!tabId) return;
+  try {
+    chrome.action.setBadgeText({ tabId: tabId, text: '' });
+    chrome.action.setTitle({ tabId: tabId, title: '页改笔 HTMLEdit' });
+  } catch (e) {}
+}
+
 function setIconState(tabId, state) {
   chrome.action.setIcon({ tabId: tabId, path: ICON_STATES[state] }).catch(function() {});
 }
@@ -717,6 +807,16 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo) {
     setIconState(tabId, 'DEFAULT');
   }
   if (changeInfo.status === 'complete') {
+    // 主动体检：file:// 页面若没开文件访问，插件在这里完全无法运行。
+    // 提前在图标上打标记，用户不用先去撞一次「没反应」。
+    resolveTabUrl(tabId).then(function(url) {
+      if (!isFileUrl(url)) { clearActionNotice(tabId); return; }
+      return checkFileSchemeAccess().then(function(ok) {
+        if (ok) clearActionNotice(tabId);
+        else markActionNotice(tabId, FILE_ACCESS_NOTICE);
+      });
+    }).catch(function() {});
+
     // 必须走 getTabState（带 storage 兜底）：service worker 被回收后
     // tabStates 是空的，只看内存会导致「页面恢复了模式、图标却停在 DEFAULT」。
     getTabState(tabId).then(function(state) {
