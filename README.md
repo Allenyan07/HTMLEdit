@@ -127,7 +127,7 @@ HTML 格式表现力强，但没有 PPT/Axure 那种双击即改的文本编辑�
 1. 克隆本仓库
 
    ```bash
-   git clone https://github.com/<你的用户名>/<仓库名>.git
+   git clone https://github.com/Allenyan07/HTMLEdit
    ```
 
 2. 打开 Chrome，访问 `chrome://extensions`
