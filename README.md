@@ -8,7 +8,7 @@
 >
 > **作者**：[@Allenyan07](https://github.com/Allenyan07)
 
-[![Chrome Web Store|155](https://img.shields.io/badge/Chrome%20Web%20Store-v2.1.0-blue)](#安装) [![License](https://img.shields.io/badge/license-MIT-green)](#license) [![Manifest](https://img.shields.io/badge/manifest-v3-orange)](#技术架构)
+[![Version|155](https://img.shields.io/badge/version-v2.1.2-blue)](#更新日志) [![License](https://img.shields.io/badge/license-MIT-green)](#license) [![Manifest](https://img.shields.io/badge/manifest-v3-orange)](#技术架构)
 
 ![标注模式](商店截图/01-标注模式.jpg)
 > 标注模式：Shift+Click 标注元素，自动生成定位信息，导出结构化文本给 AI
@@ -121,6 +121,8 @@ HTML 格式表现力强，但没有 PPT/Axure 那种双击即改的文本编辑�
 ### 方式一：Chrome Web Store（推荐）
 
 > https://chromewebstore.google.com/detail/%E9%A1%B5%E6%94%B9%E7%AC%94-htmledit/anoalbchnoloccjahdilckdcgbkikakg?authuser=0&hl=zh-CN
+
+> 商店版本可能晚于仓库最新版本；如需体验最新改动，可使用下方的「从源码加载」。
 
 ### 方式二：从源码加载（开发者）
 
@@ -268,11 +270,26 @@ icons/                     # 4 种状态的图标（default/inactive/active/edit
 
 ## 更新日志
 
+### v2.1.2（2027-01-01）
+
+**修复与改进**
+
+- **本地文件权限提示**：标签页地址不可见时，通过 `webNavigation` 判断顶层页面是否为本地文件。关闭「允许访问文件网址」时，工具栏图标显示红色「!」，弹窗给出明确引导并可一键打开当前扩展详情
+- **模式切换错误提示**：未授权时切换模式返回明确的文件权限错误，不再误报通用注入失败；避免快速切换页面时旧页面的检测结果污染新页面
+- **暂停态悬浮按钮彻底隐藏**：暂停时整个宿主使用 `display:none !important` 且不接收指针事件，鼠标移到右下角也不会浮现，网页右下角可正常点击；同时压过网页自身的 `!important` 样式。通过弹窗或快捷键恢复编辑、标注后正常显示
+- 优化权限警告区域的深色模式样式；同步中英文 README 与隐私政策说明
+- 补充对应回归测试：后台 45/45、弹窗 20/20、RawPatch 67 项、接线集成 68/68，以及路径解析与 fixture 回归
+
+### v2.1.1（2026-10-28）
+
+- 增加文件访问权限检测和工具栏红色感叹号提示
+- 弹窗增加醒目的权限警告和三步授权指引
+
 ### v2.1.0（2026-10-18）
 
 **新增**
 
-- **右下角模式胶囊**：颜色即当前模式（灰=暂停 / 绿=编辑 / 紫蓝=标注），hover 展开三段即可切换；原来的面板浮标已并入其中。暂停时自动隐藏，鼠标移到右下角才浮现
+- **右下角模式胶囊**：颜色即当前模式（灰=暂停 / 绿=编辑 / 紫蓝=标注），hover 展开三段即可切换；原来的面板浮标已并入其中。暂停时自动隐藏，鼠标移到右下角才浮现（v2.1.2 起改为暂停态彻底隐藏，不再悬停浮现）
 - **快捷键**：`⌥Q` 切编辑、`⌥W` 切标注（再按一次回到暂停）、`⌥E` 导出标注（仅标注模式生效）。走浏览器级 `chrome.commands`，页面抢不走键；键位提示按系统显示（macOS 用 `⌥`，Windows 用 `Alt+`）
 - **标注数量角标**：胶囊右上角显示本页标注数
 - **扩展弹窗显示当前模式的快捷键**，不用记也不用翻文档

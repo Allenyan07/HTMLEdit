@@ -8,7 +8,7 @@
 >
 > **Author**: [@Allenyan07](https://github.com/Allenyan07)
 
-[![Chrome Web Store|155](https://img.shields.io/badge/Chrome%20Web%20Store-v2.1.0-blue)](#installation) [![License](https://img.shields.io/badge/license-MIT-green)](#license) [![Manifest](https://img.shields.io/badge/manifest-v3-orange)](#architecture)
+[![Version|155](https://img.shields.io/badge/version-v2.1.2-blue)](#changelog) [![License](https://img.shields.io/badge/license-MIT-green)](#license) [![Manifest](https://img.shields.io/badge/manifest-v3-orange)](#architecture)
 
 ![Annotate mode](商店截图/01-标注模式.jpg)
 > Annotate mode: Shift+Click an element to annotate it; location info is captured automatically and exported as structured text for AI
@@ -124,6 +124,8 @@ Example exported text:
 ### Option 1: Chrome Web Store (recommended)
 
 > https://chromewebstore.google.com/detail/%E9%A1%B5%E6%94%B9%E7%AC%94-htmledit/anoalbchnoloccjahdilckdcgbkikakg?authuser=0&hl=zh-CN
+
+> The Chrome Web Store listing may lag behind the latest repository version; use "Load from source" below to try the latest changes.
 
 ### Option 2: Load from source (developers)
 
@@ -271,11 +273,26 @@ The extension does not upload user data to developer servers or third-party serv
 
 ## Changelog
 
+### v2.1.2 (2027-01-01)
+
+**Fixes and improvements**
+
+- **Local file permission prompt**: when the tab URL is hidden, `webNavigation` checks whether the top-level page is a local file. With "Allow access to file URLs" off, the toolbar icon shows a red "!", and the popup explains how to enable it and opens the current extension details in one click
+- **Clearer mode-switch errors**: switching modes without file access now reports a file-permission error instead of a generic injection failure; stale checks from a previous page no longer affect a new page
+- **Floating button fully hidden while paused**: in Paused mode the host uses `display:none !important` and ignores pointer events, so moving the mouse to the bottom-right corner no longer reveals it and the page can be clicked normally. This also beats page-level `!important` rules; the button returns normally after switching back via the popup or shortcuts
+- Improved dark-mode styling for the permission warning; synced the Chinese and English README and privacy policy
+- Added regression coverage: background 45/45, popup 20/20, RawPatch 67, wiring 68/68, plus path resolution and fixture regression
+
+### v2.1.1 (2026-10-28)
+
+- Added file-access permission detection and a red exclamation mark on the toolbar icon
+- Added a prominent permission warning and three-step authorization instructions to the popup
+
 ### v2.1.0 (2026-10-18)
 
 **Added**
 
-- **Bottom-right mode pill**: the color is the current mode (gray = Paused / green = Edit / purple-blue = Annotate); hover expands it into three segments you can click to switch, and the old panel handle is now part of it. It hides automatically while paused and only appears when the mouse moves to the bottom-right corner
+- **Bottom-right mode pill**: the color is the current mode (gray = Paused / green = Edit / purple-blue = Annotate); hover expands it into three segments you can click to switch, and the old panel handle is now part of it. It hides automatically while paused and only appears when the mouse moves to the bottom-right corner (as of v2.1.2 it stays completely hidden while paused and no longer appears on hover)
 - **Keyboard shortcuts**: `⌥Q` for Edit, `⌥W` for Annotate (press again to return to Paused), `⌥E` to export annotations (Annotate mode only). They go through browser-level `chrome.commands`, so pages cannot steal the keystrokes; key hints follow your system (macOS shows `⌥`, Windows shows `Alt+`)
 - **Annotation count badge**: the pill shows the number of annotations on the current page in its top-right corner
 - **The extension popup shows the current mode's shortcut**, so you do not have to memorize it or dig through docs
