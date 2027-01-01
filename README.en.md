@@ -130,7 +130,7 @@ Example exported text:
 1. Clone this repository
 
    ```bash
-   git clone https://github.com/<your-username>/<repo-name>.git
+   git clone https://github.com/Allenyan07/HTMLEdit
    ```
 
 2. Open Chrome and go to `chrome://extensions`
