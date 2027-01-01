@@ -101,7 +101,7 @@ function applyMode(tabId, mode, topLevelUrl, seq) {
 
   // 必须先取「带持久化兜底」的旧状态：service worker 被回收后 tabStates 是空的，
   // 直接读内存会把 editCount 当成 0 写回存储（用户已改 N 处会平白清零）。
-  return getTabState(tabId).then(function(prev) {
+  return getTabState(tabId).then(async function(prev) {
     if (isStale()) return SUPERSEDED;
     var prevCount = (prev && prev.editCount) || 0;
     var url = topLevelUrl || (prev && prev.topLevelUrl) || '';
@@ -114,24 +114,34 @@ function applyMode(tabId, mode, topLevelUrl, seq) {
       return { success: true };
     }
 
-    return ensureContentScriptsInjected(tabId).then(function(injected) {
-      // 注入是这条链里最慢的一步，回来时必须再确认一次没被新按键取代
+    function fileAccessDenied() {
+      markActionNotice(tabId, FILE_ACCESS_NOTICE);
+      return { success: false, error: { code: 'FILE_ACCESS_DENIED', message: FILE_ACCESS_NOTICE } };
+    }
+
+    // 旧模式里保存的地址可能来自上一个页面，权限判断始终查当前标签页。
+    if (await isFileAccessBlocked(tabId)) {
+      return isStale() ? SUPERSEDED : fileAccessDenied();
+    }
+    if (isStale()) return SUPERSEDED;
+    var injected = await ensureContentScriptsInjected(tabId);
+    if (isStale()) return SUPERSEDED;
+    if (!injected) {
+      // 注入过程中可能发生导航或权限变化。
+      var blocked = await isFileAccessBlocked(tabId);
       if (isStale()) return SUPERSEDED;
-      if (!injected) {
-        return {
-          success: false,
-          error: {
-            code: 'INJECTION_FAILED',
-            message: 'Could not inject content scripts into the current page'
-          }
-        };
-      }
-      tabStates[tabId] = { active: true, mode: normalized, topLevelUrl: url, editCount: prevCount };
-      setIconState(tabId, getIconStateForMode(normalized));
-      persistTabState(tabId);
-      sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: normalized });
-      return { success: true };
-    });
+      if (blocked) return fileAccessDenied();
+      return {
+        success: false,
+        error: { code: 'INJECTION_FAILED', message: 'Could not inject content scripts into the current page' }
+      };
+    }
+    tabStates[tabId] = { active: true, mode: normalized, topLevelUrl: url, editCount: prevCount };
+    setIconState(tabId, getIconStateForMode(normalized));
+    clearActionNotice(tabId);
+    persistTabState(tabId);
+    sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: normalized });
+    return { success: true };
   });
 }
 
@@ -486,6 +496,57 @@ async function getEditAuthState() {
   };
 }
 
+// ───────── 文件访问权限：静默失败的根源 ─────────
+// file:// 页面必须先开「允许访问文件网址」，否则 content script 完全不注入：
+// PING 无响应、executeScript 一样被拒，而失败消息又没有脚本能接收 ——
+// 用户看到的就是「点了/按了，什么都没发生」。
+var FILE_ACCESS_NOTICE = '需要开启「允许访问文件网址」：扩展详情 → 打开该开关 → 刷新页面';
+
+function isFileUrl(url) {
+  return typeof url === 'string' && url.indexOf('file://') === 0;
+}
+
+// 关闭文件访问时 Chrome 可能隐藏 tab.url，内部页也会缺地址。
+// 只用顶层帧判断协议，不回传或保存隐藏的路径，也不据此授予任何访问权。
+async function isFileAccessBlocked(tabId, tab) {
+  try {
+    const current = tab || await chrome.tabs.get(tabId);
+    if (current.url && !isFileUrl(current.url)) return false;
+    const denied = await new Promise((resolve) => {
+      chrome.extension.isAllowedFileSchemeAccess((value) => {
+        resolve(!chrome.runtime.lastError && value === false);
+      });
+    });
+    if (!denied) return false;
+    if (current.url) return true;
+    const frame = await chrome.webNavigation.getFrame({ tabId, frameId: 0 });
+    return isFileUrl(frame && frame.url);
+  } catch (e) {
+    // 标签已关闭、API 不可用等情况无法确认原因，保留原有通用错误处理。
+    return false;
+  }
+}
+
+// 页面里没有 content script 时，工具栏角标是唯一还能传达信息的通道
+function markActionNotice(tabId, message) {
+  if (!tabId) return;
+  try {
+    chrome.action.setBadgeText({ tabId: tabId, text: '!' });
+    if (chrome.action.setBadgeBackgroundColor) {
+      chrome.action.setBadgeBackgroundColor({ tabId: tabId, color: '#f5222d' });
+    }
+    chrome.action.setTitle({ tabId: tabId, title: '页改笔 HTMLEdit — ' + message });
+  } catch (e) {}
+}
+
+function clearActionNotice(tabId) {
+  if (!tabId) return;
+  try {
+    chrome.action.setBadgeText({ tabId: tabId, text: '' });
+    chrome.action.setTitle({ tabId: tabId, title: '页改笔 HTMLEdit' });
+  } catch (e) {}
+}
+
 function setIconState(tabId, state) {
   chrome.action.setIcon({ tabId: tabId, path: ICON_STATES[state] }).catch(function() {});
 }
@@ -539,6 +600,11 @@ chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
   var tabId = message.tabId || (sender.tab ? sender.tab.id : null);
 
   switch (message.type) {
+    case 'CHECK_FILE_ACCESS': {
+      isFileAccessBlocked(tabId).then((blocked) => sendResponse({ blocked }));
+      return true;
+    }
+
     case 'SET_MODE': {
       var targetMode = message.mode || (message.active ? 'annotate' : 'paused');
       applyMode(tabId, targetMode, message.topLevelUrl).then(sendResponse);
@@ -706,27 +772,42 @@ chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
   return false;
 });
 
+// 快速切页时，旧页面的异步权限检查不能覆盖新页面的角标。
+const pendingPageChecks = new Map();
+
 chrome.tabs.onRemoved.addListener(function(tabId) {
+  pendingPageChecks.delete(tabId);
   delete modeSeq[tabId];
   delete tabStates[tabId];
   chrome.storage.local.remove([getStorageKey(tabId)]);
 });
 
-chrome.tabs.onUpdated.addListener(function(tabId, changeInfo) {
+chrome.tabs.onUpdated.addListener(async function(tabId, changeInfo, tab) {
   if (changeInfo.status === 'loading') {
+    pendingPageChecks.delete(tabId);
     setIconState(tabId, 'DEFAULT');
   }
-  if (changeInfo.status === 'complete') {
-    // 必须走 getTabState（带 storage 兜底）：service worker 被回收后
-    // tabStates 是空的，只看内存会导致「页面恢复了模式、图标却停在 DEFAULT」。
-    getTabState(tabId).then(function(state) {
-      if (!state || !state.active) return;
-      var mode = state.mode || 'annotate';
-      setIconState(tabId, getIconStateForMode(mode));
-      ensureContentScriptsInjected(tabId).then(function() {
-        sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: mode });
-      });
-    });
+  if (changeInfo.status !== 'complete') return;
+
+  // 页面加载时先检查权限，避免沿用上一个页面的模式向受限文件注入脚本。
+  const check = isFileAccessBlocked(tabId, tab);
+  pendingPageChecks.set(tabId, check);
+  const blocked = await check;
+  if (pendingPageChecks.get(tabId) !== check) return;
+  pendingPageChecks.delete(tabId);
+  if (blocked) {
+    markActionNotice(tabId, FILE_ACCESS_NOTICE);
+    return;
+  }
+  clearActionNotice(tabId);
+
+  // service worker 被回收后 tabStates 是空的，必须走带 storage 兜底的 getTabState。
+  const state = await getTabState(tabId);
+  if (!state || !state.active) return;
+  const mode = state.mode || 'annotate';
+  setIconState(tabId, getIconStateForMode(mode));
+  if (await ensureContentScriptsInjected(tabId)) {
+    sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: mode });
   }
 });
 

@@ -1,7 +1,9 @@
 /**
  * 页改笔 HTMLEdit · 模式胶囊（v2.1.0）
  * ---------------------------------------------------------------------------
- * 页面右下角常驻的「暂停 / 编辑 / 标注」三态胶囊，合并原 📋 浮标的职责。
+ * 页面右下角的「暂停 / 编辑 / 标注」三态胶囊，合并原 📋 浮标的职责。
+ * 暂停态时整个宿主完全隐藏（display:none 且不接收指针事件），不会因为
+ * 鼠标靠近右下角而浮现，也不遮挡页面点击；恢复编辑/标注只能走弹窗或快捷键。
  *
  * 设计约定（详见 v2.1.0-开发契约.md §2）：
  *   - 对外 API 固定：mount / unmount / setMode / setEditReadiness / setBadgeCount /
@@ -72,8 +74,6 @@ const Hud = (() => {
   var drag = null;
   var suppressClick = false;  // 拖完的那一次 click 不要当成点击
   var hoverTimer = null;
-  var parkedTimer = null;
-  var nearCorner = false;       // 指针是否靠近右下角（暂停态据此决定是否浮现）
   var clampTimer = null;
   var resizeBound = false;
 
@@ -85,11 +85,6 @@ const Hud = (() => {
       // 1px 描边用 inset box-shadow 画，保证折叠态正好 44×44（border 会把宽度撑到 46）
       '.pill { position: relative; display: flex; align-items: center; gap: 0; height: 44px; padding: 0 4px; margin: 0; background: #fff; border: 0; border-radius: 12px; box-shadow: 0 0 0 1px rgba(31,35,40,.10) inset, 0 1px 2px rgba(31,35,40,.06), 0 8px 22px rgba(31,35,40,.12); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 13px; font-weight: 400; line-height: 1; text-align: left; user-select: none; -webkit-user-select: none; cursor: pointer; touch-action: none; opacity: 1; transition: opacity .18s ease, box-shadow .18s ease; }' +
       '.pill:hover { box-shadow: 0 0 0 1px rgba(31,35,40,.12) inset, 0 1px 2px rgba(31,35,40,.08), 0 10px 26px rgba(31,35,40,.16); }' +
-      '.pill[data-mode="paused"] { opacity: .55; }' +
-      '.pill[data-mode="paused"]:hover { opacity: 1; }' +
-      // 暂停态默认「停靠」：整体淡出并停止接收点击，鼠标靠近右下角才浮现。
-      // 页面处于暂停时用户是在正常使用页面，右下角不该常驻一个控件。
-      '.pill.parked { opacity: 0; pointer-events: none; transform: translateY(10px) scale(.94); }' +
       '.pill { transition: opacity .2s ease, transform .2s ease, right .22s ease, left .22s ease, box-shadow .18s ease; }' +
       '.pill .face { position: relative; width: 36px; height: 36px; border-radius: 9px; flex: 0 0 auto; display: grid; place-items: center; color: #fff; transition: background .18s ease; }' +
       '.pill[data-mode="edit"] .face { background: linear-gradient(135deg, #2bd06a, #17a34a); }' +
@@ -170,7 +165,8 @@ const Hud = (() => {
 
     var mode = MODES.indexOf(view.mode) >= 0 ? view.mode : 'paused';
     pillEl.setAttribute('data-mode', mode);
-    updateParked();
+    updateVisibility(mode);
+    if (mode !== 'paused') clampCustomPos();
     if (iconEl) iconEl.innerHTML = ICON[mode] || ICON.paused;
 
     // 当前段高亮（其余可点）
@@ -225,7 +221,8 @@ const Hud = (() => {
   }
 
   function clampCustomPos() {
-    if (!container || !customPos) return;
+    // 宿主隐藏时没有布局盒，不能用 0×0 的 rect 去钳制并写回旧位置
+    if (!container || !customPos || container.style.display === 'none') return;
     var rect = container.getBoundingClientRect();
     var shift = view.panelOpen ? PANEL_WIDTH : 0;
     var maxLeft = Math.max(EDGE + shift, window.innerWidth - rect.width - EDGE + shift);
@@ -331,37 +328,26 @@ const Hud = (() => {
   }
 
   // ======================== 交互 ========================
-  // 暂停态 = 停靠（淡出且不吃点击），除非指针已靠近右下角
-  function updateParked() {
-    if (!pillEl) return;
-    var parked = view.mode === 'paused' && !nearCorner;
-    pillEl.classList.toggle('parked', parked);
-  }
-
-  // 用 passive mousemove 做「接近右下角」检测，而不是铺一个透明热区元素：
-  // 热区会实实在在挡住页面右下角的点击，被动监听则完全不吃事件。
-  var lastCornerCheck = 0;
-  function onDocMouseMove(e) {
-    var now = Date.now();
-    if (now - lastCornerCheck < 80) return;   // 节流，避免每帧计算
-    lastCornerCheck = now;
-    var dx = window.innerWidth - e.clientX;
-    var dy = window.innerHeight - e.clientY;
-    var near = dx < 150 && dy < 110;
-    if (near === nearCorner) return;
-    nearCorner = near;
-    if (parkedTimer) {
-      clearTimeout(parkedTimer);
-      parkedTimer = null;
-    }
-    if (near) {
-      updateParked();
+  // 暂停态 = 整个宿主彻底隐藏：display:none 让页面正常接收点击，
+  // pointer-events:none 作为第二道保险；不再监听 mousemove 做角落唤醒。
+  function updateVisibility(mode) {
+    if (!container) return;
+    var hidden = mode === 'paused';
+    if (hidden) {
+      // 网页可能用 `body > div { display:block !important }` 覆盖普通内联样式；
+      // 这里用内联 !important 压过页面的 !important，确保暂停态仍然彻底隐藏。
+      container.style.setProperty('display', 'none', 'important');
+      container.style.setProperty('pointer-events', 'none', 'important');
+      if (hoverTimer) {
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+      }
+      expanded = false;
+      if (pillEl) pillEl.classList.remove('open');
+      if (drag) stopDrag();
     } else {
-      // 离开角落时留一点缓冲，避免鼠标轻微抖动就闪没
-      parkedTimer = setTimeout(function () {
-        parkedTimer = null;
-        updateParked();
-      }, 420);
+      container.style.removeProperty('display');
+      container.style.removeProperty('pointer-events');
     }
   }
 
@@ -403,7 +389,7 @@ const Hud = (() => {
   }
 
   function onMouseEnter() {
-    if (drag) return;
+    if (drag || view.mode === 'paused') return;
     setExpanded(true);
   }
 
@@ -481,7 +467,6 @@ const Hud = (() => {
 
     if (!resizeBound) {
       window.addEventListener('resize', onResize);
-      document.addEventListener('mousemove', onDocMouseMove, { passive: true });
       resizeBound = true;
     }
   }
@@ -489,16 +474,11 @@ const Hud = (() => {
   function unmount() {
     if (resizeBound) {
       window.removeEventListener('resize', onResize);
-      document.removeEventListener('mousemove', onDocMouseMove);
       resizeBound = false;
     }
     if (hoverTimer) {
       clearTimeout(hoverTimer);
       hoverTimer = null;
-    }
-    if (parkedTimer) {
-      clearTimeout(parkedTimer);
-      parkedTimer = null;
     }
     if (clampTimer) {
       clearTimeout(clampTimer);
@@ -521,7 +501,6 @@ const Hud = (() => {
     panelBtnEl = null;
     expanded = false;
     suppressClick = false;
-    nearCorner = false;
     view.mode = 'paused';
     view.readiness = 'unknown';
     view.count = 0;

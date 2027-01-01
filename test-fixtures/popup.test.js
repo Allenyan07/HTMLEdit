@@ -39,10 +39,15 @@ function buildHarness(dir, opts) {
     var HINTS = JSON.parse(q.get('hints') || '{"edit":"\\\\u2325Q","annotate":"\\\\u2325W","export":"\\\\u2325E"}');
     var AUTHORIZED = q.get('authorized') !== '0';
     var FILE_ACCESS = q.get('fileaccess') !== '0';
+    var tab = { id: 1 };
+    if (!q.has('hiddenUrl')) tab.url = 'file:///example/index.html';
     window.chrome = {
       runtime: {
+        id: 'test-extension',
         lastError: null,
         sendMessage(msg, cb) {
+          if (msg.type === 'CHECK_FILE_ACCESS') return cb({ blocked: !FILE_ACCESS && !q.has('internal') });
+          if (msg.type === 'SET_MODE' && q.has('lateDenied')) return cb({ success: false, error: { code: 'FILE_ACCESS_DENIED' } });
           if (msg.type === 'GET_MODE') return cb({ active: MODE !== 'paused', mode: MODE, topLevelUrl: 'file:///Users/x/index.html' });
           if (msg.type === 'GET_EDIT_STATE') return cb({ count: 0, authorized: AUTHORIZED, directoryName: AUTHORIZED ? '01 产品经理' : '' });
           if (msg.type === 'GET_SHORTCUTS') return cb(HINTS);
@@ -50,26 +55,44 @@ function buildHarness(dir, opts) {
         },
         onMessage: { addListener() {} }
       },
-      tabs: { query(q2, cb) { cb([{ id: 1, url: 'file:///Users/x/index.html' }]); }, sendMessage() {}, onUpdated: { addListener() {} } },
-      storage: { local: { get(k, cb) { cb({}); }, set(o, cb) { cb && cb(); }, remove(k, cb) { cb && cb(); } } },
-      extension: { isAllowedFileSchemeAccess(cb) { cb(FILE_ACCESS); } }
+      tabs: {
+        query(q2, cb) { cb([tab]); },
+        async create({ url }) {
+          if (q.has('settingsError')) throw new Error('Unavailable');
+          window.settingsUrl = url;
+        }
+      }
     };
   })();
   </script>
   <script>
   // 等弹窗自己的异步初始化跑完，再把结果写进一个可解析的节点
   setTimeout(function () {
+    if (location.search.includes('lateDenied')) document.getElementById('editBtn').click();
+    if (!document.getElementById('fileAccessAlert').hidden) document.getElementById('fileAccessSettings').click();
+  }, 300);
+  setTimeout(function () {
     var el = document.getElementById('statusShortcut');
     var pre = document.createElement('pre');
     pre.id = '__popup__';
     pre.textContent = JSON.stringify({
+      settingsUrl: window.settingsUrl,
+      hint: document.getElementById('hintText').textContent,
       shortcutHidden: !!el.hidden,
       shortcutText: el.textContent || '',
       label: document.getElementById('statusLabel').textContent || '',
       activeBtn: (function () {
         var b = document.querySelector('.mode-btn.active');
         return b ? b.dataset.mode : '';
-      })()
+      })(),
+      alertVisible: (function () {
+        var a = document.getElementById('fileAccessAlert');
+        return !!(a && !a.hidden);
+      })(),
+      buttonsDisabled: Array.prototype.every.call(
+        document.querySelectorAll('.mode-btn'),
+        function (b) { return b.disabled; }
+      )
     });
     document.body.appendChild(pre);
   }, 500);
@@ -133,6 +156,9 @@ try {
     if (!r) { check(c.name, false, '页面没有产出结果，DOM 长度 ' + dom.length); if (process.env.DEBUG_DOM) fs.writeFileSync('/tmp/dom-' + i + '.html', dom); continue; }
     check(c.name, r.shortcutHidden === c.expectHidden && r.shortcutText === c.expectText,
       'hidden=' + r.shortcutHidden + ' text=' + JSON.stringify(r.shortcutText) + ' 状态文字=' + JSON.stringify(r.label));
+    if (c.mode !== 'paused') {
+      check(c.name + '｜未弹权限警告', r.alertVisible === false, 'alertVisible=' + r.alertVisible);
+    }
   }
 
   // 受限状态也不该挂着键位
@@ -141,7 +167,25 @@ try {
     const r = readResult(run(url, path.join(dir, 'pfa')));
     check('未开启文件访问权限时不显示键位徽标', r && r.shortcutHidden === true && r.shortcutText === '',
       r ? 'hidden=' + r.shortcutHidden + ' 状态文字=' + JSON.stringify(r.label) : '无结果');
+    check('未开启文件访问权限时弹出醒目警告块', r && r.alertVisible === true,
+      r ? 'alertVisible=' + r.alertVisible : '无结果');
+    check('未开启文件访问权限时三个模式按钮全部禁用', r && r.buttonsDisabled === true,
+      r ? 'buttonsDisabled=' + r.buttonsDisabled : '无结果');
+    check('状态文字点明是权限问题', r && r.label.indexOf('文件访问权限') !== -1,
+      r ? JSON.stringify(r.label) : '无结果');
   }
+  function scenario(params, profile) {
+    return readResult(run('file://' + page + '?' + params, path.join(dir, profile)));
+  }
+  const blocked = scenario('fileaccess=0&hiddenUrl', 'hidden');
+  check('没有 tab.url 但确认是受限本地文件时显示权限引导',
+    blocked?.alertVisible && blocked.buttonsDisabled && blocked.shortcutHidden);
+  check('详情按钮定位当前安装的扩展', blocked?.settingsUrl === 'chrome://extensions/?id=test-extension');
+  const internal = scenario('fileaccess=0&hiddenUrl&internal', 'internal');
+  check('缺少地址的内部页不会误报文件权限', internal && !internal.alertVisible && internal.buttonsDisabled);
+  const denied = scenario('lateDenied&settingsError', 'late');
+  check('模式切换时收到权限错误也能展示引导', denied?.alertVisible && denied.buttonsDisabled && !denied.activeBtn);
+  check('打开详情失败后保留手动设置路径', denied?.hint.includes('chrome://extensions'));
 } finally {
   if (!process.env.KEEP_DIR) fs.rmSync(dir, { recursive: true, force: true }); else console.log("临时目录保留于: " + dir);
 }

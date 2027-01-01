@@ -84,6 +84,28 @@ body {
   font-weight: 500;
 }
 
+/* 文件访问权限未开启时的醒目提示（这是本地 HTML 用户最常踩的坑） */
+.popup-alert {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 34, 45, 0.3);
+  border-left: 3px solid #f5222d;
+  border-radius: 6px;
+  background: rgba(245, 34, 45, 0.05);
+}
+
+.popup-alert-title {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #a8071a;
+}
+
+.popup-alert p {
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
 .mode-segment {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -212,6 +234,16 @@ body {
   .popup-status.edit {
     color: #4ade80;
     background: rgba(34,197,94,0.14);
+  }
+
+  .popup-alert {
+    border-color: #93423f;
+    border-left-color: #ff7b72;
+    background: rgba(255, 123, 114, 0.08);
+  }
+
+  .popup-alert-title {
+    color: #ffaaa4;
   }
 
   .mode-segment {

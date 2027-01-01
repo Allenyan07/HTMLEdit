@@ -8,8 +8,13 @@
   <div class="popup-container">
     <h1 class="popup-title">页改笔 HTMLEdit</h1>
     <div class="popup-status" id="statusText">
-      <span class="status-label" id="statusLabel">未注入</span>
+      <span class="status-label" id="statusLabel">正在检查页面…</span>
       <span class="status-shortcut" id="statusShortcut" hidden></span>
+    </div>
+    <div class="popup-alert" id="fileAccessAlert" hidden>
+      <div class="popup-alert-title">本地 HTML 暂时无法编辑或标注</div>
+      <p>在扩展详情中开启「允许访问文件网址」，然后回到本地页面刷新。</p>
+      <button class="popup-btn" id="fileAccessSettings">打开页改笔扩展详情</button>
     </div>
     <div class="mode-segment" role="group" aria-label="模式切换">
       <button class="mode-btn" id="offBtn" data-mode="paused">暂停</button>

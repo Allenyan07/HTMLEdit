@@ -35,6 +35,13 @@ function bgDispatch(msg) {
 // 模拟 background 的 commands.onCommand 门控（真实门控在 background 里，本测试
 // 只保证 content 侧对 EXPORT_ANNOTATIONS 的处理正确；background 的门控另有用例覆盖）
 function bgCommand(name) {
+  if (name === 'mode-edit' || name === 'mode-annotate') {
+    var target = name === 'mode-edit' ? 'edit' : 'annotate';
+    var current = window.__bgState.active ? window.__bgState.mode : 'paused';
+    var next = current === target ? 'paused' : target;
+    bgHandle({ type: 'SET_MODE', mode: next, active: next !== 'paused', topLevelUrl: location.href }, function () {});
+    return;
+  }
   if (name === 'export-annotations') {
     if (!(window.__bgState.active && window.__bgState.mode === 'annotate')) {
       window.__log.push({ dir: 'command-ignored', name: name });
@@ -42,6 +49,11 @@ function bgCommand(name) {
     }
     bgDispatch({ type: 'EXPORT_ANNOTATIONS' });
   }
+}
+
+// 模拟用户从工具栏弹窗切模式：popup 直接向 background 发 SET_MODE
+function bgPopupSetMode(mode) {
+  bgHandle({ type: 'SET_MODE', mode: mode, active: mode !== 'paused', topLevelUrl: location.href }, function () {});
 }
 
 function bgHandle(msg, cb) {
@@ -156,6 +168,28 @@ window.chrome = {
   function panelHost() { return document.getElementById('__proto_annotator_panel_container__'); }
   function exportHost() { return document.getElementById('__proto_annotator_export_card_container__'); }
   function logCount(type) { return window.__log.filter(function (l) { return l.type === type; }).length; }
+  var pageClicks = 0;
+  document.addEventListener('click', function () { pageClicks += 1; }, true);
+  function hostHidden() {
+    var h = host();
+    return !!h && getComputedStyle(h).display === 'none';
+  }
+  function hostVisible() {
+    var h = host();
+    return !!h && getComputedStyle(h).display !== 'none';
+  }
+  function cornerHit() {
+    return document.elementFromPoint(window.innerWidth - 42, window.innerHeight - 46);
+  }
+  function isPageHit(el) {
+    var h = host();
+    return !!el && el !== h && !(h && h.contains(el));
+  }
+  function moveMouseNearCorner() {
+    document.dispatchEvent(new MouseEvent('mousemove', {
+      bubbles: true, clientX: window.innerWidth - 40, clientY: window.innerHeight - 30
+    }));
+  }
 
   // 复刻 ProtoStorage 的桶 key，用来预置标注数据
   function protoKeyOfCurrentDir() {
@@ -168,14 +202,8 @@ window.chrome = {
   window.addEventListener('load', function () {
     setTimeout(function () {
       (async function () {
-        /* ── 1. 挂载 ── */
+        /* ── 1. 挂载 + 暂停态完全隐藏 ── */
         ok('胶囊宿主已注入', !!host());
-        // 用 offsetWidth/Height（布局盒）而不是 getBoundingClientRect：
-        // 暂停态的停靠效果带 transform: scale(.94)，rect 会被缩成 41×41，
-        // 但盒子本身仍然是 44×44。度量方式选错会把样式效果误判成尺寸错误。
-        var w = pill() ? pill().offsetWidth : 0;
-        var h = pill() ? pill().offsetHeight : 0;
-        ok('折叠态布局盒正好 44×44', w === 44 && h === 44, w + '×' + h);
         ok('z-index 为 2147483646（低于编辑卡片）',
           (host().style.zIndex || getComputedStyle(host()).zIndex) === '2147483646',
           host().style.zIndex || getComputedStyle(host()).zIndex);
@@ -185,20 +213,82 @@ window.chrome = {
         await wait(60);
         ok('初始为暂停态', pill() && pill().getAttribute('data-mode') === 'paused', pill() && pill().getAttribute('data-mode'));
 
-        /* 暂停态不应常显：默认停靠（淡出且不吃点击），鼠标靠近右下角才浮现 */
-        ok('暂停态默认停靠（不常显）', pill().className.indexOf('parked') !== -1, pill().className);
-        ok('停靠时不吃鼠标事件', getComputedStyle(pill()).pointerEvents === 'none',
-          getComputedStyle(pill()).pointerEvents);
-        document.dispatchEvent(new MouseEvent('mousemove', {
-          bubbles: true, clientX: window.innerWidth - 40, clientY: window.innerHeight - 30
-        }));
+        /* 暂停态：整个宿主彻底隐藏（display:none + pointer-events:none） */
+        ok('暂停态宿主 display:none 且 pointer-events:none',
+          hostHidden() && host().style.display === 'none' && host().style.pointerEvents === 'none' &&
+          getComputedStyle(host()).pointerEvents === 'none',
+          'display=' + getComputedStyle(host()).display + ' pointerEvents=' + getComputedStyle(host()).pointerEvents);
+        ok('暂停态宿主没有布局盒（完全不可见）',
+          host().getBoundingClientRect().width === 0 && host().getBoundingClientRect().height === 0,
+          host().getBoundingClientRect().width + '×' + host().getBoundingClientRect().height);
+        var hitPaused = cornerHit();
+        var clicksBefore = pageClicks;
+        if (hitPaused) hitPaused.click();
+        ok('暂停时原按钮区域点击落到页面', isPageHit(hitPaused) && pageClicks > clicksBefore,
+          hitPaused ? (hitPaused.id || hitPaused.tagName) : 'null');
+        for (var mi = 0; mi < 5; mi++) {
+          moveMouseNearCorner();
+          await wait(100);
+        }
+        ok('鼠标靠近并停留右下角也不会唤出暂停胶囊', hostHidden() && isPageHit(cornerHit()),
+          'display=' + getComputedStyle(host()).display);
+
+        /* ── 2a. 挂载后网页追加强制样式，暂停态仍必须彻底隐藏且点击穿透 ── */
+        var forcedStyle = document.createElement('style');
+        forcedStyle.textContent = 'body > div { display: block !important; pointer-events: auto !important; }';
+        document.head.appendChild(forcedStyle);
+        await wait(20);
+        ok('页面追加强制样式后暂停态仍完全隐藏',
+          hostHidden() && getComputedStyle(host()).display === 'none' &&
+          getComputedStyle(host()).pointerEvents === 'none',
+          'display=' + getComputedStyle(host()).display + ' pointerEvents=' + getComputedStyle(host()).pointerEvents);
+        var hitForced = cornerHit();
+        var clicksBeforeForced = pageClicks;
+        if (hitForced) hitForced.click();
+        ok('页面追加强制样式后右下角点击仍落到页面',
+          isPageHit(hitForced) && pageClicks > clicksBeforeForced,
+          'hit=' + (hitForced ? (hitForced.id || hitForced.tagName) : 'null'));
+        forcedStyle.remove();
+        await wait(20);
+
+        /* ── 2b. 已有快捷键从暂停恢复编辑；再按快捷键回暂停立即隐藏 ── */
+        bgCommand('mode-edit');
         await wait(140);
-        ok('鼠标靠近右下角时暂停态胶囊浮现', pill().className.indexOf('parked') === -1, pill().className);
-        ok('浮现后可点击', getComputedStyle(pill()).pointerEvents !== 'none',
-          getComputedStyle(pill()).pointerEvents);
-        document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 60, clientY: 60 }));
-        await wait(560);
-        ok('鼠标离开后重新停靠', pill().className.indexOf('parked') !== -1, pill().className);
+        ok('已有快捷键可从暂停恢复编辑', pill().getAttribute('data-mode') === 'edit' && hostVisible(),
+          'mode=' + pill().getAttribute('data-mode') + ' display=' + getComputedStyle(host()).display);
+        ok('恢复活动后清除暂停内联样式',
+          host().style.getPropertyValue('display') === '' &&
+          host().style.getPropertyValue('pointer-events') === '',
+          'display=' + JSON.stringify(host().style.getPropertyValue('display')) +
+          ' pointerEvents=' + JSON.stringify(host().style.getPropertyValue('pointer-events')));
+        ok('恢复编辑后胶囊可交互',
+          getComputedStyle(host()).pointerEvents !== 'none' && getComputedStyle(pill()).pointerEvents !== 'none',
+          'host=' + getComputedStyle(host()).pointerEvents + ' pill=' + getComputedStyle(pill()).pointerEvents);
+        var w = pill().offsetWidth;
+        var h = pill().offsetHeight;
+        ok('折叠态布局盒正好 44×44', w === 44 && h === 44, w + '×' + h);
+        if (typeof Hud !== 'undefined') { Hud.mount(); Hud.mount(); }
+        await wait(30);
+        ok('重复 mount 不会重复挂载胶囊',
+          document.querySelectorAll('#__proto_annotator_hud__').length === 1 && hostVisible(),
+          'hosts=' + document.querySelectorAll('#__proto_annotator_hud__').length);
+
+        moveMouseNearCorner();
+        await wait(30);
+        bgCommand('mode-edit');
+        await wait(60);
+        ok('从编辑回到暂停立即完全隐藏（无需移开鼠标）',
+          pill().getAttribute('data-mode') === 'paused' && hostHidden() && host().getBoundingClientRect().width === 0,
+          'mode=' + pill().getAttribute('data-mode') + ' display=' + getComputedStyle(host()).display);
+        await wait(620);
+        ok('回到暂停后鼠标停留右下角不会重新显示', hostHidden() && isPageHit(cornerHit()),
+          'display=' + getComputedStyle(host()).display);
+
+        /* 工具栏弹窗恢复编辑（随后沿用原有点击分段的覆盖） */
+        bgPopupSetMode('edit');
+        await wait(140);
+        ok('工具栏弹窗可从暂停恢复编辑', pill().getAttribute('data-mode') === 'edit' && hostVisible(),
+          'mode=' + pill().getAttribute('data-mode'));
 
         /* ── 3. 快捷键提示必须经 background 代读 ── */
         ok('页面里确实没有 chrome.commands（还原隔离世界）', typeof chrome.commands === 'undefined');
@@ -256,7 +346,8 @@ window.chrome = {
         clickSeg('edit');
         await wait(140);
         ok('胶囊切到编辑态', pill() && pill().getAttribute('data-mode') === 'edit', pill() && pill().getAttribute('data-mode'));
-        ok('编辑态胶囊常显（不停靠）', pill().className.indexOf('parked') === -1, pill().className);
+        ok('编辑态胶囊常显且可交互', hostVisible() && getComputedStyle(host()).pointerEvents !== 'none',
+          'display=' + getComputedStyle(host()).display + ' pointerEvents=' + getComputedStyle(host()).pointerEvents);
         var dot = shadowEl('.ready-dot');
         ok('未授权时显示就绪小黄点', !!dot && dot.className.indexOf('show') !== -1, dot ? dot.className : 'n/a');
 
@@ -380,6 +471,77 @@ window.chrome = {
         await wait(160);
         ok('胶囊切回暂停态', pill() && pill().getAttribute('data-mode') === 'paused', pill() && pill().getAttribute('data-mode'));
         ok('暂停后标注面板已销毁', !panelHost());
+        ok('暂停后宿主完全隐藏且不拦截点击',
+          hostHidden() && host().getBoundingClientRect().width === 0 && isPageHit(cornerHit()),
+          'display=' + getComputedStyle(host()).display + ' hit=' + (cornerHit() ? (cornerHit().id || cornerHit().tagName) : 'null'));
+
+        /* ── 15. 标注 ↔ 暂停：立即隐藏，快捷键/弹窗均可恢复 ── */
+        bgCommand('mode-annotate');
+        await wait(160);
+        ok('已有快捷键可从暂停恢复标注',
+          pill().getAttribute('data-mode') === 'annotate' && hostVisible() && !!panelHost(),
+          'mode=' + pill().getAttribute('data-mode') + ' panel=' + !!panelHost());
+        moveMouseNearCorner();
+        await wait(30);
+        clickSeg('paused');
+        await wait(160);
+        ok('从标注回到暂停立即完全隐藏（鼠标仍在右下角）',
+          hostHidden() && pill().getAttribute('data-mode') === 'paused' && !panelHost(),
+          'display=' + getComputedStyle(host()).display + ' panel=' + !!panelHost());
+        await wait(620);
+        ok('标注回暂停后停留角落也不会重新显示', hostHidden() && isPageHit(cornerHit()),
+          'display=' + getComputedStyle(host()).display);
+
+        bgPopupSetMode('annotate');
+        await wait(160);
+        ok('工具栏弹窗可从暂停恢复标注',
+          pill().getAttribute('data-mode') === 'annotate' && hostVisible() && !!panelHost(),
+          'mode=' + pill().getAttribute('data-mode') + ' panel=' + !!panelHost());
+        clickSeg('paused');
+        await wait(160);
+        ok('工具栏恢复后再暂停仍完全隐藏', hostHidden() && !panelHost(),
+          'display=' + getComputedStyle(host()).display);
+
+        /* ── 16. 活动态拖动可用；暂停后旧拖动位置不遮挡页面 ── */
+        bgCommand('mode-edit');
+        await wait(140);
+        var hostEl = host();
+        var rect = hostEl.getBoundingClientRect();
+        var startX = rect.left + rect.width / 2;
+        var startY = rect.top + rect.height / 2;
+        var targetLeft = 300;
+        var targetTop = 200;
+        var dx = targetLeft - rect.left;
+        var dy = targetTop - rect.top;
+        pill().dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, cancelable: true, clientX: startX, clientY: startY, button: 0, pointerType: 'mouse'
+        }));
+        window.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, cancelable: true, clientX: startX + dx, clientY: startY + dy, button: 0, pointerType: 'mouse'
+        }));
+        window.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, cancelable: true, clientX: startX + dx, clientY: startY + dy, button: 0, pointerType: 'mouse'
+        }));
+        // 拖完的第一次 click 会被 suppressClick 吃掉，等过 240ms 再操作分段
+        await wait(300);
+        var movedRect = hostEl.getBoundingClientRect();
+        ok('编辑态拖动胶囊可用',
+          Math.abs(movedRect.left - targetLeft) <= 1 && Math.abs(movedRect.top - targetTop) <= 1,
+          'left=' + movedRect.left + ' top=' + movedRect.top);
+        var savedPos = {};
+        try { savedPos = JSON.parse(localStorage.getItem('__proto_hud_pos__') || '{}'); } catch (e) {}
+        ok('拖动位置已保存', savedPos.left === targetLeft && savedPos.top === targetTop, JSON.stringify(savedPos));
+        moveMouseNearCorner();
+        await wait(30);
+        clickSeg('paused');
+        await wait(160);
+        var oldHit = document.elementFromPoint(targetLeft + 22, targetTop + 22);
+        var clicksBeforeOld = pageClicks;
+        var oldHitIsPage = isPageHit(oldHit);
+        if (oldHitIsPage) oldHit.click();
+        ok('暂停后旧拖动位置完全隐藏且点击落到页面',
+          hostHidden() && oldHitIsPage && pageClicks > clicksBeforeOld,
+          'display=' + getComputedStyle(hostEl).display + ' hit=' + (oldHit ? (oldHit.id || oldHit.tagName) : 'null'));
 
         report();
       })();

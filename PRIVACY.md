@@ -43,7 +43,7 @@
 - `activeTab`：用户点击扩展并选择模式后，在当前标签页启用功能
 - `scripting`：确保标注、编辑和面板脚本可以在当前页面运行
 - `storage`、`unlimitedStorage`：在本地保存标注数据和扩展状态
-- `webNavigation`：识别页面中的 iframe，以便在 iframe 内支持标注和编辑
+- `webNavigation`：识别 iframe 以支持框架内标注和编辑。当标签页地址不可见且文件访问关闭时，仅判断顶层页面是否为本地文件，以提示用户开启权限。此检查不保存隐藏的地址。
 - `file:///*`：支持本地 HTML 页面的标注、编辑和授权目录内保存
 - `http://*/*`、`https://*/*`：支持在线网页标注和临时页面检查；扩展不会写回远程网站源文件
 
@@ -104,7 +104,7 @@ The extension requests permissions for the following purposes:
 - `activeTab`: Enables the extension on the current tab after the user clicks the extension and selects a mode
 - `scripting`: Ensures that annotation, editing, and panel scripts can run on the current page
 - `storage` and `unlimitedStorage`: Stores annotation data and extension state locally
-- `webNavigation`: Detects iframes so annotation and editing can work inside frames
+- `webNavigation`: Detects iframes for annotation and editing. When Chrome hides a tab URL and file access is off, the extension checks whether the top-level page is a local file to decide whether to show a permission prompt. This check does not store the hidden URL.
 - `file:///*`: Supports annotation, editing, and authorized local saving for local HTML pages
 - `http://*/*` and `https://*/*`: Supports annotation and temporary inspection on online pages; the extension does not write changes back to remote website source files
 
