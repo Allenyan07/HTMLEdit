@@ -101,7 +101,7 @@ function applyMode(tabId, mode, topLevelUrl, seq) {
 
   // 必须先取「带持久化兜底」的旧状态：service worker 被回收后 tabStates 是空的，
   // 直接读内存会把 editCount 当成 0 写回存储（用户已改 N 处会平白清零）。
-  return getTabState(tabId).then(function(prev) {
+  return getTabState(tabId).then(async function(prev) {
     if (isStale()) return SUPERSEDED;
     var prevCount = (prev && prev.editCount) || 0;
     var url = topLevelUrl || (prev && prev.topLevelUrl) || '';
@@ -114,59 +114,34 @@ function applyMode(tabId, mode, topLevelUrl, seq) {
       return { success: true };
     }
 
-    // 注入前先判 file:// 权限：这是最常见的失败原因，提前判能给出确定原因
-    return resolveTabUrl(tabId, url).then(function(actualUrl) {
-      if (!isFileUrl(actualUrl)) return true;
-      return checkFileSchemeAccess();
-    }).then(function(fileAccessOk) {
-      if (!fileAccessOk) {
-        markActionNotice(tabId, FILE_ACCESS_NOTICE);
-        return {
-          success: false,
-          error: { code: 'FILE_ACCESS_DENIED', message: FILE_ACCESS_NOTICE }
-        };
-      }
-      return ensureContentScriptsInjected(tabId).then(function(injected) {
-      // 注入是这条链里最慢的一步，回来时必须再确认一次没被新按键取代
+    function fileAccessDenied() {
+      markActionNotice(tabId, FILE_ACCESS_NOTICE);
+      return { success: false, error: { code: 'FILE_ACCESS_DENIED', message: FILE_ACCESS_NOTICE } };
+    }
+
+    // 旧模式里保存的地址可能来自上一个页面，权限判断始终查当前标签页。
+    if (await isFileAccessBlocked(tabId)) {
+      return isStale() ? SUPERSEDED : fileAccessDenied();
+    }
+    if (isStale()) return SUPERSEDED;
+    var injected = await ensureContentScriptsInjected(tabId);
+    if (isStale()) return SUPERSEDED;
+    if (!injected) {
+      // 注入过程中可能发生导航或权限变化。
+      var blocked = await isFileAccessBlocked(tabId);
       if (isStale()) return SUPERSEDED;
-      if (!injected) {
-        // 注入失败时再确认一次：file:// 且没权限 → 报明确原因，而不是笼统的注入失败
-        return resolveTabUrl(tabId, url).then(function(finalUrl) {
-          if (!isFileUrl(finalUrl)) {
-            return {
-              success: false,
-              error: {
-                code: 'INJECTION_FAILED',
-                message: 'Could not inject content scripts into the current page'
-              }
-            };
-          }
-          return checkFileSchemeAccess().then(function(ok) {
-            if (ok) {
-              return {
-                success: false,
-                error: {
-                  code: 'INJECTION_FAILED',
-                  message: 'Could not inject content scripts into the current page'
-                }
-              };
-            }
-            markActionNotice(tabId, FILE_ACCESS_NOTICE);
-            return {
-              success: false,
-              error: { code: 'FILE_ACCESS_DENIED', message: FILE_ACCESS_NOTICE }
-            };
-          });
-        });
-      }
-      tabStates[tabId] = { active: true, mode: normalized, topLevelUrl: url, editCount: prevCount };
-      setIconState(tabId, getIconStateForMode(normalized));
-      clearActionNotice(tabId);   // 切换成功，撤掉之前的权限提示
-      persistTabState(tabId);
-      sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: normalized });
-      return { success: true };
-      });
-    });
+      if (blocked) return fileAccessDenied();
+      return {
+        success: false,
+        error: { code: 'INJECTION_FAILED', message: 'Could not inject content scripts into the current page' }
+      };
+    }
+    tabStates[tabId] = { active: true, mode: normalized, topLevelUrl: url, editCount: prevCount };
+    setIconState(tabId, getIconStateForMode(normalized));
+    clearActionNotice(tabId);
+    persistTabState(tabId);
+    sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: normalized });
+    return { success: true };
   });
 }
 
@@ -531,29 +506,25 @@ function isFileUrl(url) {
   return typeof url === 'string' && url.indexOf('file://') === 0;
 }
 
-// 拿不到 API 时一律放行，绝不因为检测本身而阻断正常流程
-function checkFileSchemeAccess() {
-  return new Promise(function(resolve) {
-    var api = chrome.extension && chrome.extension.isAllowedFileSchemeAccess;
-    if (typeof api !== 'function') { resolve(true); return; }
-    try {
-      api.call(chrome.extension, function(allowed) { resolve(!!allowed); });
-    } catch (e) {
-      resolve(true);
-    }
-  });
-}
-
-function resolveTabUrl(tabId, hint) {
-  if (hint) return Promise.resolve(hint);
-  return new Promise(function(resolve) {
-    if (!tabId || !chrome.tabs || !chrome.tabs.get) { resolve(''); return; }
-    try {
-      chrome.tabs.get(tabId, function(tab) { resolve((tab && tab.url) || ''); });
-    } catch (e) {
-      resolve('');
-    }
-  });
+// 关闭文件访问时 Chrome 可能隐藏 tab.url，内部页也会缺地址。
+// 只用顶层帧判断协议，不回传或保存隐藏的路径，也不据此授予任何访问权。
+async function isFileAccessBlocked(tabId, tab) {
+  try {
+    const current = tab || await chrome.tabs.get(tabId);
+    if (current.url && !isFileUrl(current.url)) return false;
+    const denied = await new Promise((resolve) => {
+      chrome.extension.isAllowedFileSchemeAccess((value) => {
+        resolve(!chrome.runtime.lastError && value === false);
+      });
+    });
+    if (!denied) return false;
+    if (current.url) return true;
+    const frame = await chrome.webNavigation.getFrame({ tabId, frameId: 0 });
+    return isFileUrl(frame && frame.url);
+  } catch (e) {
+    // 标签已关闭、API 不可用等情况无法确认原因，保留原有通用错误处理。
+    return false;
+  }
 }
 
 // 页面里没有 content script 时，工具栏角标是唯一还能传达信息的通道
@@ -629,6 +600,11 @@ chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
   var tabId = message.tabId || (sender.tab ? sender.tab.id : null);
 
   switch (message.type) {
+    case 'CHECK_FILE_ACCESS': {
+      isFileAccessBlocked(tabId).then((blocked) => sendResponse({ blocked }));
+      return true;
+    }
+
     case 'SET_MODE': {
       var targetMode = message.mode || (message.active ? 'annotate' : 'paused');
       applyMode(tabId, targetMode, message.topLevelUrl).then(sendResponse);
@@ -796,37 +772,42 @@ chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
   return false;
 });
 
+// 快速切页时，旧页面的异步权限检查不能覆盖新页面的角标。
+const pendingPageChecks = new Map();
+
 chrome.tabs.onRemoved.addListener(function(tabId) {
+  pendingPageChecks.delete(tabId);
   delete modeSeq[tabId];
   delete tabStates[tabId];
   chrome.storage.local.remove([getStorageKey(tabId)]);
 });
 
-chrome.tabs.onUpdated.addListener(function(tabId, changeInfo) {
+chrome.tabs.onUpdated.addListener(async function(tabId, changeInfo, tab) {
   if (changeInfo.status === 'loading') {
+    pendingPageChecks.delete(tabId);
     setIconState(tabId, 'DEFAULT');
   }
-  if (changeInfo.status === 'complete') {
-    // 主动体检：file:// 页面若没开文件访问，插件在这里完全无法运行。
-    // 提前在图标上打标记，用户不用先去撞一次「没反应」。
-    resolveTabUrl(tabId).then(function(url) {
-      if (!isFileUrl(url)) { clearActionNotice(tabId); return; }
-      return checkFileSchemeAccess().then(function(ok) {
-        if (ok) clearActionNotice(tabId);
-        else markActionNotice(tabId, FILE_ACCESS_NOTICE);
-      });
-    }).catch(function() {});
+  if (changeInfo.status !== 'complete') return;
 
-    // 必须走 getTabState（带 storage 兜底）：service worker 被回收后
-    // tabStates 是空的，只看内存会导致「页面恢复了模式、图标却停在 DEFAULT」。
-    getTabState(tabId).then(function(state) {
-      if (!state || !state.active) return;
-      var mode = state.mode || 'annotate';
-      setIconState(tabId, getIconStateForMode(mode));
-      ensureContentScriptsInjected(tabId).then(function() {
-        sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: mode });
-      });
-    });
+  // 页面加载时先检查权限，避免沿用上一个页面的模式向受限文件注入脚本。
+  const check = isFileAccessBlocked(tabId, tab);
+  pendingPageChecks.set(tabId, check);
+  const blocked = await check;
+  if (pendingPageChecks.get(tabId) !== check) return;
+  pendingPageChecks.delete(tabId);
+  if (blocked) {
+    markActionNotice(tabId, FILE_ACCESS_NOTICE);
+    return;
+  }
+  clearActionNotice(tabId);
+
+  // service worker 被回收后 tabStates 是空的，必须走带 storage 兜底的 getTabState。
+  const state = await getTabState(tabId);
+  if (!state || !state.active) return;
+  const mode = state.mode || 'annotate';
+  setIconState(tabId, getIconStateForMode(mode));
+  if (await ensureContentScriptsInjected(tabId)) {
+    sendMessageToAllFrames(tabId, { type: 'MODE_CHANGED', active: true, mode: mode });
   }
 });
 

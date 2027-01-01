@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let editAuthorized = false;
   let showEditAuth = false;
   let authAction = 'choose';
-  let fileSchemeAllowed = true;
+  let fileAccessBlocked = false;
 
   function openEditDb() {
     return new Promise((resolve, reject) => {
@@ -161,51 +161,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return tabUrl.startsWith('file://');
   }
 
-  function getFileSchemeAccessAllowed() {
+  function checkFileAccess() {
     return new Promise((resolve) => {
-      const api = chrome.extension && chrome.extension.isAllowedFileSchemeAccess;
-      if (!api) {
-        resolve(true);
-        return;
-      }
-
-      let settled = false;
-      const done = (allowed) => {
-        if (settled) return;
-        settled = true;
-        resolve(!!allowed);
-      };
-      setTimeout(() => done(true), 1200);
-
-      try {
-        const result = api(done);
-        if (result && typeof result.then === 'function') {
-          result.then(done).catch(() => done(true));
-        } else if (typeof result === 'boolean') {
-          done(result);
-        }
-      } catch (e) {
-        try {
-          const result = api();
-          if (result && typeof result.then === 'function') {
-            result.then(done).catch(() => done(true));
-          } else if (typeof result === 'boolean') {
-            done(result);
-          } else {
-            done(true);
-          }
-        } catch (err) {
-          done(true);
-        }
-      }
+      chrome.runtime.sendMessage({ type: 'CHECK_FILE_ACCESS', tabId }, (response) => {
+        resolve(!chrome.runtime.lastError && response?.blocked === true);
+      });
     });
   }
 
   function showFileAccessBlocked() {
+    fileAccessBlocked = true;
     setStatusText('需要开启文件访问权限');
     statusText.classList.remove('active', 'edit');
-    // 上面警告块已列出完整步骤，这里只补一句关键前提，避免重复
-    hintText.textContent = '开关打开后必须刷新页面，扩展才会注入到本地 HTML';
+    hintText.textContent = '这个开关仅用于本地文件，浏览普通网页时无需开启。';
     showEditAuth = false;
     authBtn.hidden = true;
     editState.hidden = true;
@@ -213,7 +181,6 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.classList.remove('active');
     });
     setControlsDisabled(true);
-    // 醒目提示：三行可执行步骤 + 说明这是 Chrome 的默认值
     if (fileAccessAlert) fileAccessAlert.hidden = false;
   }
 
@@ -235,6 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function refreshEditState() {
     if (!tabId) return;
     chrome.runtime.sendMessage({ type: 'GET_EDIT_STATE', tabId: tabId }, (response) => {
+      if (fileAccessBlocked) return;
       if (chrome.runtime.lastError || !response) {
         editAuthorized = false;
         editState.textContent = '未授权目录';
@@ -270,10 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setMode(mode) {
     if (!tabId) return;
-    if (isFilePage() && !fileSchemeAllowed) {
-      showFileAccessBlocked();
-      return;
-    }
+    if (fileAccessBlocked) return;
     chrome.runtime.sendMessage({
       type: 'SET_MODE',
       mode: mode,
@@ -281,7 +246,12 @@ document.addEventListener('DOMContentLoaded', () => {
       tabId: tabId,
       topLevelUrl: tabUrl
     }, (response) => {
-      if (chrome.runtime.lastError || !response || !response.success) {
+      if (fileAccessBlocked) return;
+      if (!chrome.runtime.lastError && response?.error?.code === 'FILE_ACCESS_DENIED') {
+        showFileAccessBlocked();
+        return;
+      }
+      if (!response?.success) {
         showInjectionFailed();
         return;
       }
@@ -374,22 +344,15 @@ document.addEventListener('DOMContentLoaded', () => {
       setControlsDisabled(true);
       return;
     }
-    if (!activeTab.url) {
-      setStatusText('未找到页面地址');
-      setControlsDisabled(true);
-      return;
-    }
-    tabUrl = activeTab.url;
-    if (!tabUrl.startsWith('file://') && !tabUrl.startsWith('http://') && !tabUrl.startsWith('https://')) {
-      setStatusText('请在网页或 file:// 页面上使用');
-      setControlsDisabled(true);
-      return;
-    }
-
     tabId = activeTab.id;
-    fileSchemeAllowed = !isFilePage() || await getFileSchemeAccessAllowed();
-    if (!fileSchemeAllowed) {
+    tabUrl = activeTab.url || '';
+    if ((!tabUrl || isFilePage()) && await checkFileAccess()) {
       showFileAccessBlocked();
+      return;
+    }
+    if (!isFilePage() && !tabUrl.startsWith('http://') && !tabUrl.startsWith('https://')) {
+      setStatusText('当前页面无法使用页改笔');
+      hintText.textContent = '请打开普通网页或本地 HTML 文件后重试。';
       return;
     }
 
@@ -404,6 +367,15 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshEditState();
     });
   }
+
+  setControlsDisabled(true);
+  document.getElementById('fileAccessSettings').addEventListener('click', async () => {
+    try {
+      await chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id });
+    } catch (e) {
+      hintText.textContent = '请在地址栏打开 chrome://extensions，找到「页改笔 HTMLEdit」并点击「详细信息」。';
+    }
+  });
 
   // 先读键位再初始化界面，否则第一次渲染时键位徽标是空的
   loadShortcutMap().then(() => {

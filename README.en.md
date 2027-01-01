@@ -142,9 +142,9 @@ Example exported text:
 
 To use it on local HTML files (for example, AI-generated prototypes or HTML inside an Obsidian vault):
 
-1. Find HTMLEdit in `chrome://extensions` and click "Details"
+1. If the icon shows a red "!", click it and choose "打开页改笔扩展详情" to open the extension settings. You can also find HTMLEdit in `chrome://extensions` and click "Details".
 2. Turn on "Allow access to file URLs"
-3. Open the local HTML file directly in Chrome
+3. Reload the local HTML page if already open, or open it in Chrome.
 
 ---
 
@@ -221,7 +221,7 @@ Pure vanilla JavaScript — no jQuery, React, or Vue, and no build step. All log
 | `activeTab` | Enable current-tab features when the user selects a mode |
 | `scripting` | Ensure content scripts are injected and the matching mode is active |
 | `storage` / `unlimitedStorage` | Store annotation data locally |
-| `webNavigation` | Enumerate frames in order to inject into iframes |
+| `webNavigation` | List frames for iframe support and check whether a hidden tab URL refers to a local file before showing the file access prompt |
 | `host_permissions` | Support `file://` local HTML and annotation/temporary inspection on `http(s)://` pages |
 
 The extension does not upload user data to developer servers or third-party services. When the user copies exported content and pastes it into an AI or a collaboration tool, that transfer is initiated by the user.

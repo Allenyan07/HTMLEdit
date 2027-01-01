@@ -139,9 +139,9 @@ HTML 格式表现力强，但没有 PPT/Axure 那种双击即改的文本编辑�
 
 如果要在本地 HTML 文件上使用（比如 AI 生成的原型、Obsidian vault 里的 HTML）：
 
-1. 在 `chrome://extensions` 找到页改笔，点击「详细信息」
+1. 看到图标上的红色「!」时，点击图标，再点「打开页改笔扩展详情」。也可以在 `chrome://extensions` 找到页改笔，点击「详细信息」
 2. 开启「允许访问文件网址」（Allow access to file URLs）
-3. 用 Chrome 直接打开本地 HTML 文件即可
+3. 回到本地 HTML 页面刷新，或用 Chrome 打开本地 HTML 文件
 
 ---
 
@@ -218,7 +218,7 @@ icons/                     # 4 种状态的图标（default/inactive/active/edit
 | `activeTab` | 用户选择模式时启用当前标签页功能 |
 | `scripting` | 确保 content scripts 已注入并激活对应模式 |
 | `storage` / `unlimitedStorage` | 本地保存标注数据 |
-| `webNavigation` | 枚举 frame 以注入 iframe |
+| `webNavigation` | 枚举 iframe，并在标签页地址不可见时判断顶层页面是否为本地文件，以提示文件访问权限 |
 | `host_permissions` | 支持 `file://` 本地 HTML 和 `http(s)://` 页面中的标注/临时检查 |
 
 扩展不会将用户数据上传到开发者服务器或第三方服务。用户主动复制导出内容并粘贴给 AI 或协作工具时，数据传输由用户自行发起。

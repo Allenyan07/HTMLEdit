@@ -31,7 +31,8 @@ function run() {
       '--disable-crashpad', '--disable-breakpad',
       '--user-data-dir=' + profile,
       '--window-size=1200,800',
-      '--virtual-time-budget=6000',
+      // 本测试串行覆盖多轮模式切换与等待；预留足够虚拟时间，避免末尾用例被截断
+      '--virtual-time-budget=12000',
     '--dump-dom',
     'file://' + PAGE
   ];
